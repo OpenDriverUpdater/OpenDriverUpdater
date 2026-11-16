@@ -18,6 +18,9 @@ public sealed class InstalledApp
     /// <summary>winget source (e.g. "winget", "msstore"). Empty when winget can't track this app.</summary>
     public string? Source { get; set; }
 
+    /// <summary>Associated app icon path when the operating system exposes one.</summary>
+    public string? LogoPath { get; set; }
+
     /// <summary>winget knows where this app comes from, so it can tell whether it's up to date.</summary>
     public bool IsTracked => !string.IsNullOrWhiteSpace(Source);
 

@@ -90,6 +90,7 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
                 _logger.Warn("winget list exited with 0x{Code:X8} but returned {Count} apps", result.ExitCode, apps.Count);
 
             ExpandTruncatedNames(apps);
+            PopulateAppIcons(apps);
 
             _logger.Info("winget reported {Count} installed apps, {Updates} with updates",
                 apps.Count, apps.Count(a => a.HasUpdate));
@@ -252,21 +253,35 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
 #endif
     }
 
+    private void PopulateAppIcons(List<InstalledApp> apps)
+    {
 #if WINDOWS
+        if (apps.Count == 0) return;
+
+        var icons = ReadInstalledAppIcons();
+        foreach (var app in apps)
+        {
+            var match = icons.FirstOrDefault(kvp =>
+                string.Equals(kvp.Key, app.Name, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(kvp.Key, app.Id, StringComparison.OrdinalIgnoreCase));
+
+            if (match.Key is not null)
+                app.LogoPath = match.Value;
+        }
+#endif
+    }
+
     private static HashSet<string> ReadUninstallDisplayNames()
     {
-        const string uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
-        const string uninstall32 = @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
-
+#if WINDOWS
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (hive, path) in new[]
                  {
-                     (Microsoft.Win32.Registry.LocalMachine, uninstall),
-                     (Microsoft.Win32.Registry.LocalMachine, uninstall32),
-                     (Microsoft.Win32.Registry.CurrentUser, uninstall),
+                     (Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+                     (Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+                     (Microsoft.Win32.Registry.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
                  })
         {
-            // Read-only access; nothing in the registry is modified.
             using var root = hive.OpenSubKey(path, writable: false);
             if (root is null) continue;
 
@@ -278,6 +293,46 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
             }
         }
         return names;
+#else
+        return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+#endif
+    }
+
+#if WINDOWS
+    private static Dictionary<string, string> ReadInstalledAppIcons()
+    {
+        var icons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var roots = new[]
+        {
+            (Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (Microsoft.Win32.Registry.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+        };
+
+        foreach (var (hive, path) in roots)
+        {
+            using var root = hive.OpenSubKey(path, writable: false);
+            if (root is null) continue;
+
+            foreach (var subName in root.GetSubKeyNames())
+            {
+                using var sub = root.OpenSubKey(subName, writable: false);
+                if (sub is null) continue;
+
+                var displayName = sub.GetValue("DisplayName") as string;
+                var iconValue = sub.GetValue("DisplayIcon") as string;
+                if (string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(iconValue)) continue;
+
+                var normalizedIcon = iconValue.Trim();
+                var separator = normalizedIcon.IndexOf(',');
+                if (separator >= 0)
+                    normalizedIcon = normalizedIcon[..separator].Trim();
+
+                icons[displayName.Trim()] = normalizedIcon;
+            }
+        }
+
+        return icons;
     }
 #endif
 }
