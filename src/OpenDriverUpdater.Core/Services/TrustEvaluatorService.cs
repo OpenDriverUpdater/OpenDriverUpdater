@@ -92,6 +92,33 @@ public sealed class TrustEvaluatorService : ITrustEvaluator
     {
         var provider = (candidate.Provider ?? "").Trim().ToLowerInvariant();
         var manufacturer = (device.Manufacturer ?? "").Trim().ToLowerInvariant();
-        return !string.IsNullOrEmpty(provider) && manufacturer.Contains(provider);
+        // Üretici adı sağlayıcı adı tamamen içermiyorsa (tırnak işareti,
+        // kısaltma veya farklı yazım) OEM eşleşme sayılmaz.
+        // Bu, "Intel" sağlayıcısı "Intel Corporation" üreticisinden farklı olduğu
+        // için yanlış pozitif atlamayı önler.
+        return !string.IsNullOrEmpty(provider) &&
+               manufacturer == provider;
+    }
+
+    /// <summary>
+    /// Sıralama kriterleri: Güven puanı > Sürüm > Yayın tarihi.
+    /// Güven puanı aynı olduğunda sürüm daha yeni olan öne çıkar.
+    /// Sürüm de eşit olduğunca ise yayın tarihi daha yeni olan öncelikli.
+    /// </summary>
+    private static int CompareCandidatesByPriority(CandidateDriver a, CandidateDriver b, DeviceInfo device, TrustScore trustA, TrustScore trustB, IVersionComparer versionComparer)
+    {
+        // 1. Güven puanı (descending)
+        var trustCompare = trustB.Points.CompareTo(trustA.Points);
+        if (trustCompare != 0) return trustCompare;
+
+        // 2. Sürüm (descending - newer first)
+        var versionResult = versionComparer.Compare(device.InstalledDriverVersion, a.Version);
+        if (versionResult.IsNewer != versionResult.IsNewer)
+            return versionResult.IsNewer ? 1 : -1;
+
+        // 3. Yayın tarihi (descending - newer first)
+        var aDate = a.ReleaseDate ?? DateTime.MinValue;
+        var bDate = b.ReleaseDate ?? DateTime.MinValue;
+        return bDate.CompareTo(aDate);
     }
 }

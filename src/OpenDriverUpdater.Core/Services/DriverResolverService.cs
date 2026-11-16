@@ -136,7 +136,20 @@ public sealed class DriverResolverService : IDriverResolver
         if (acceptable.Count == 0)
             return null;
 
-        var ordered = acceptable.OrderByDescending(a => a.Trust.Points).ToList();
+        // Sıralama kriterleri: Güven puanı > Sürüm > Yayın tarihi.
+        // Güven puanı aynı olduğunda sürüm daha yeni olan öne çıkar.
+        // Sürüm de eşit olduğunca ise yayın tarihi daha yeni olan öncelikli.
+        var ordered = acceptable
+            .OrderByDescending(a => a.Trust.Points)
+            .ThenByDescending(a =>
+            {
+                var versionResult = _versionComparer.Compare(device.InstalledDriverVersion, a.Candidate.Version);
+                // IsNewer: newer candidate first. If not newer, keep original order.
+                return versionResult.IsNewer ? 1 : -1;
+            })
+            .ThenByDescending(a => a.Candidate.ReleaseDate ?? DateTime.MinValue)
+            .ToList();
+
         var best = ordered[0];
 
         return new UpdateRecommendation
@@ -154,12 +167,15 @@ public sealed class DriverResolverService : IDriverResolver
 
     private static RecommendationType ClassifyRecommendation(TrustScore trust, CandidateDriver candidate)
     {
+        // Verified + stable → recommended (actively managed through catalog)
         if (trust.Level >= TrustLevel.Verified && !candidate.IsBeta)
             return RecommendationType.Recommended;
 
-        if (trust.Level >= TrustLevel.Trusted)
+        // Trusted + stable → optional (available but not top-priority)
+        if (trust.Level >= TrustLevel.Trusted && !candidate.IsBeta)
             return RecommendationType.Optional;
 
-        return RecommendationType.Optional;
+        // Untrusted, beta, or blacklisted → critical (requires user attention)
+        return RecommendationType.Critical;
     }
 }

@@ -3,9 +3,6 @@ using Serilog;
 
 namespace OpenDriverUpdater.Infrastructure.Logging;
 
-/// <summary>
-/// Serilog tabanlı loglama servisi.
-/// </summary>
 public sealed class SerilogLoggerService : ILoggerService
 {
     private readonly ILogger _logger;
@@ -25,9 +22,9 @@ public sealed class SerilogLoggerService : ILoggerService
             .CreateLogger();
     }
 
-    public void Info(string message, params object[] args) => _logger.Information(message, SanitizeArgs(args));
-    public void Warn(string message, params object[] args) => _logger.Warning(message, SanitizeArgs(args));
-    public void Error(string message, Exception? ex = null, params object[] args)
+    public void Info(string message, params object?[] args) => _logger.Information(message, SanitizeArgs(args));
+    public void Warn(string message, params object?[] args) => _logger.Warning(message, SanitizeArgs(args));
+    public void Error(string message, Exception? ex = null, params object?[] args)
     {
         var sanitizedArgs = SanitizeArgs(args);
         if (ex is not null)
@@ -35,53 +32,34 @@ public sealed class SerilogLoggerService : ILoggerService
         else
             _logger.Error(message, sanitizedArgs);
     }
-    public void Debug(string message, params object[] args) => _logger.Debug(message, SanitizeArgs(args));
+    public void Debug(string message, params object?[] args) => _logger.Debug(message, SanitizeArgs(args));
 
-    private static object[] SanitizeArgs(object[] args)
+    private static object?[] SanitizeArgs(object?[] args)
     {
         if (args is null || args.Length == 0)
-        {
-            return Array.Empty<object>();
-        }
+            return Array.Empty<object?>();
 
-        var sanitized = new object[args.Length];
-        for (var i = 0; i < args.Length; i++)
-        {
-            sanitized[i] = args[i] switch
-            {
-                null => null!,
-                _ => "[REDACTED]"
-            };
-        }
-
-        return sanitized;
+        return args.Select(SanitizeArg).ToArray();
     }
 
-    private static string SanitizeString(string value)
+    private static object? SanitizeArg(object? arg)
     {
+        if (arg is not string value)
+            return arg;
+
         if (string.IsNullOrWhiteSpace(value))
-        {
-            return "[REDACTED]";
-        }
+            return value;
 
-        if (LooksLikePath(value))
-        {
-            return SanitizePath(value);
-        }
+        var looksLikePath = value.Contains(Path.DirectorySeparatorChar)
+            || value.Contains(Path.AltDirectorySeparatorChar)
+            || value.StartsWith("\\")
+            || value.StartsWith("/")
+            || (value.Length > 1 && value[1] == ':' && char.IsLetter(value[0]));
 
-        return "[REDACTED]";
-    }
+        if (!looksLikePath)
+            return value;
 
-    private static bool LooksLikePath(string value)
-    {
-        return !string.IsNullOrWhiteSpace(value)
-            && (Path.IsPathRooted(value)
-                || value.Contains(Path.DirectorySeparatorChar)
-                || value.Contains(Path.AltDirectorySeparatorChar));
-    }
-
-    private static string SanitizePath(string value)
-    {
-        return "[REDACTED]";
+        var fileName = Path.GetFileName(value);
+        return string.IsNullOrWhiteSpace(fileName) ? "[REDACTED]" : fileName;
     }
 }

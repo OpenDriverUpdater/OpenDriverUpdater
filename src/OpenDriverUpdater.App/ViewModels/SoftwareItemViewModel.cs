@@ -62,7 +62,8 @@ public partial class SoftwareItemViewModel : ObservableObject
         ? string.Empty
         : IsCompleted ? "Up to date"
         : App.HasUpdate ? "Needs updating"
-        : App.IsTracked ? "Up to date"
+        : App.IsTracked && App.HasUpdate ? "Up to date"
+        : App.IsTracked ? "Not tracked — winget can't determine update availability"
         : "Not tracked";
 
     public string UpdateStatusBrush => UpdateStatusText switch
