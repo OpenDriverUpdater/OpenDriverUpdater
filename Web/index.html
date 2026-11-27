@@ -16,12 +16,29 @@
     <meta property="og:type" content="website">
     <meta name="theme-color" content="#0a0e1a">
     <link rel="icon" href="img/odu_favicon.ico" type="image/x-icon">
+
+    <!-- motion failsafe: hero stays hidden only until motion.js takes over (max 3s). Skipped for reduced motion. -->
+    <script>
+        (function (r) {
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            r.classList.add('motion-pre');
+            setTimeout(function () { r.classList.remove('motion-pre'); }, 3000);
+        })(document.documentElement);
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Load Google Fonts async so they don't block first paint; display=swap avoids invisible text. -->
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"
-        rel="stylesheet">
+        rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"
+            rel="stylesheet">
+    </noscript>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="motion.css">
 </head>
 
 <body>
@@ -30,7 +47,7 @@
     <nav class="nav" id="nav">
         <div class="nav__inner">
             <a href="#hero" class="nav__logo">
-                <img src="img/logo_odu-removebg.png" alt="ODU Logo" class="nav__logo-img">
+                <img src="img/logo_odu.webp" width="40" height="33" alt="ODU Logo" class="nav__logo-img">
                 <span>OpenDriverUpdater</span>
             </a>
             <div class="nav__links">
@@ -49,6 +66,7 @@
         </div>
     </nav>
 
+    <main>
     <!-- ═══════════════════ HERO ═══════════════════ -->
     <section class="hero" id="hero">
         <div class="hero__glow"></div>
@@ -68,6 +86,7 @@
             </p>
             <div class="hero__actions">
                 <a href="https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases/latest"
+                    class="btn btn--primary" id="hero-download" target="_blank" rel="noopener">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
@@ -426,17 +445,17 @@
                 </div>
                 <div class="cli__features">
                     <div class="cli__feature" id="cli-commands">
-                        <h4>6 Built-in Commands</h4>
+                        <h3>6 Built-in Commands</h3>
                         <p>scan, list-devices, check-updates, download, install, export-json — everything you need from
                             the command line.</p>
                     </div>
                     <div class="cli__feature" id="cli-automation">
-                        <h4>Automation Ready</h4>
+                        <h3>Automation Ready</h3>
                         <p>Pipe outputs, chain commands, integrate into CI/CD or system provisioning scripts. Exit codes
                             and JSON output included.</p>
                     </div>
                     <div class="cli__feature" id="cli-diagnostics">
-                        <h4>Advanced Diagnostics</h4>
+                        <h3>Advanced Diagnostics</h3>
                         <p>Export full scan results as structured JSON. Debug hardware matching, review trust scores,
                             and analyze driver metadata.</p>
                     </div>
@@ -473,26 +492,27 @@
             </div>
         </div>
     </section>
+    </main>
 
     <!-- ═══════════════════ FOOTER ═══════════════════ -->
     <footer class="footer" id="footer">
         <div class="footer__inner">
             <div class="footer__brand">
-                <img src="img/logo_odu-removebg.png" alt="ODU" class="footer__logo">
+                <img src="img/logo_odu.webp" width="40" height="33" alt="ODU" class="footer__logo">
                 <span class="footer__name">OpenDriverUpdater</span>
                 <p class="footer__tagline">Free & open-source Windows driver updater.<br>Built by the community, for the
                     community.</p>
             </div>
             <div class="footer__links">
                 <div class="footer__col">
-                    <h4>Project</h4>
+                    <h3>Project</h3>
                     <a href="#features">Features</a>
                     <a href="#how-it-works">How it Works</a>
                     <a href="#safety">Safety</a>
                     <a href="#cli">CLI</a>
                 </div>
                 <div class="footer__col">
-                    <h4>Community</h4>
+                    <h3>Community</h3>
                     <a href="https://github.com/OpenDriverUpdater/OpenDriverUpdater" target="_blank"
                         rel="noopener">GitHub Repository</a>
                     <a href="https://github.com/OpenDriverUpdater/OpenDriverUpdater/issues" target="_blank"
@@ -501,7 +521,7 @@
                         target="_blank" rel="noopener">Contribute</a>
                 </div>
                 <div class="footer__col">
-                    <h4>Legal</h4>
+                    <h3>Legal</h3>
                     <a href="https://github.com/OpenDriverUpdater/OpenDriverUpdater/blob/main/LICENSE"
                         target="_blank" rel="noopener">MIT License</a>
                     <a href="privacy.html">Privacy — We Don't Collect Data</a>
@@ -517,6 +537,7 @@
     </footer>
 
     <script src="script.js"></script>
+    <script src="motion.js"></script>
 </body>
 
 </html>
