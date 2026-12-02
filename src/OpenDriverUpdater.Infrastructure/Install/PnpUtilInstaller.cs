@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text.RegularExpressions;
 using OpenDriverUpdater.Core.Enums;
 using OpenDriverUpdater.Core.Interfaces;
 using OpenDriverUpdater.Core.Models;
@@ -19,6 +20,7 @@ public sealed class PnpUtilInstaller : IInstaller
 {
     // pnputil özel çıkış kodları
     private const int ExitSuccess = 0;
+    private const int ExitNoMoreItems = 259;       // ERROR_NO_MORE_ITEMS (multi-INF already up to date / inapplicable)
     private const int ExitRebootRequired = 3010;   // ERROR_SUCCESS_REBOOT_REQUIRED
     private const int ExitRebootInitiated = 1641;  // ERROR_SUCCESS_REBOOT_INITIATED
 
@@ -170,24 +172,8 @@ public sealed class PnpUtilInstaller : IInstaller
                 PnPUtilTimeout,
                 cancellationToken);
 
-            // pnputil çoklu paketlerde herhangi biri başarısız olursa sıfır-dışı
-            // çıkış kodu döner. Gerçek sonucu çıktıdaki sayaçlardan oku:
-            // kısmi başarı (en az bir paket eklendi) başarı sayılır.
-            var totalMatch = System.Text.RegularExpressions.Regex.Match(
-                stdout, @"Total driver packages:\s*(\d+)");
-            var addedMatch = System.Text.RegularExpressions.Regex.Match(
-                stdout, @"Added driver packages:\s*(\d+)");
-
-            var totalPackages = totalMatch.Success ? int.Parse(totalMatch.Groups[1].Value) : 0;
-            var addedPackages = addedMatch.Success ? int.Parse(addedMatch.Groups[1].Value) : 0;
-
-            var requiresRestart =
-                exitCode is ExitRebootRequired or ExitRebootInitiated ||
-                stdout.Contains("restart", StringComparison.OrdinalIgnoreCase);
-
-            var success =
-                exitCode is ExitSuccess or ExitRebootRequired or ExitRebootInitiated ||
-                addedPackages > 0;
+            var (totalPackages, addedPackages, requiresRestart, success) =
+                ParsePnpUtilOutput(exitCode, stdout, stderr);
 
             _logger.Info("pnputil exited with code {Code}: {Added}/{Total} packages added",
                 exitCode, addedPackages, totalPackages);
@@ -212,6 +198,64 @@ public sealed class PnpUtilInstaller : IInstaller
             _logger.Error("Driver installation failed", ex);
             return Fail(-1, ex.Message);
         }
+    }
+
+    internal static (int TotalPackages, int AddedPackages, bool RequiresRestart, bool Success) ParsePnpUtilOutput(
+        int exitCode, string stdout, string stderr = "")
+    {
+        var totalPackages = 0;
+        var addedPackages = 0;
+
+        var totalMatch = Regex.Match(stdout, @"Total driver packages:\s*(\d+)", RegexOptions.IgnoreCase);
+        var addedMatch = Regex.Match(stdout, @"Added driver packages:\s*(\d+)", RegexOptions.IgnoreCase);
+
+        if (totalMatch.Success && addedMatch.Success)
+        {
+            totalPackages = int.Parse(totalMatch.Groups[1].Value);
+            addedPackages = int.Parse(addedMatch.Groups[1].Value);
+        }
+        else
+        {
+            // Fallback for localized Windows output (e.g. Spanish/French/German):
+            // pnputil ends with two summary lines in "<Label>: <count>" format.
+            var countLines = Regex.Matches(stdout, @"^[^\r\n:]+:\s*(\d+)\s*$", RegexOptions.Multiline);
+            if (countLines.Count >= 2)
+            {
+                var candidateTotal = int.Parse(countLines[^2].Groups[1].Value);
+                var candidateAdded = int.Parse(countLines[^1].Groups[1].Value);
+                if (candidateAdded <= candidateTotal)
+                {
+                    totalPackages = candidateTotal;
+                    addedPackages = candidateAdded;
+                }
+            }
+
+            if (totalPackages == 0 && addedPackages == 0)
+            {
+                var oemCount = Regex.Matches(stdout, @"\boem\d+\.inf\b", RegexOptions.IgnoreCase)
+                    .Select(m => m.Value.ToLowerInvariant())
+                    .Distinct()
+                    .Count();
+                if (oemCount > 0)
+                {
+                    totalPackages = oemCount;
+                    addedPackages = oemCount;
+                }
+            }
+        }
+
+        var requiresRestart =
+            exitCode is ExitRebootRequired or ExitRebootInitiated ||
+            stdout.Contains("restart", StringComparison.OrdinalIgnoreCase) ||
+            stdout.Contains("reboot", StringComparison.OrdinalIgnoreCase) ||
+            stdout.Contains("reinici", StringComparison.OrdinalIgnoreCase);
+
+        var success =
+            exitCode is ExitSuccess or ExitRebootRequired or ExitRebootInitiated ||
+            addedPackages > 0 ||
+            (exitCode == ExitNoMoreItems && totalPackages > 0 && string.IsNullOrWhiteSpace(stderr));
+
+        return (totalPackages, addedPackages, requiresRestart, success);
     }
 
     private static string? ResolveSystemTool(string fileName)
