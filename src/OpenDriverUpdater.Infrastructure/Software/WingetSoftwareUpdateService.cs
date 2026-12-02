@@ -60,7 +60,8 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
                 _logger.Info("Refreshing winget sources");
                 try
                 {
-                    var src = await _runner.RunAsync(winget, ["source", "update", .. NonInteractive],
+                    // `winget source update` does not accept --accept-source-agreements (returns 0x8A150002).
+                    var src = await _runner.RunAsync(winget, ["source", "update", "--disable-interactivity"],
                         SourceUpdateTimeout, cancellationToken).ConfigureAwait(false);
                     if (src.ExitCode != 0)
                         _logger.Warn("winget source update exited with {Code}: {Msg}", src.ExitCode, LastMessage(src));
@@ -141,7 +142,7 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
                 return new SoftwareUpdateResult(true, $"Updated to {app.AvailableVersion}", 0);
             }
 
-            var message = $"{LastMessage(result)} (exit code 0x{result.ExitCode:X8})";
+            var message = FormatFailureMessage(result.ExitCode, LastMessage(result), app.Id);
             _logger.Warn("Updating {Name} failed: {Message}", app.Name, message);
             return new SoftwareUpdateResult(false, message, result.ExitCode);
         }
@@ -171,6 +172,27 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
             return line;
         }
         return "winget returned no message";
+    }
+
+    /// <summary>
+    /// Formats a winget failure message with actionable guidance for well-known
+    /// installer and HTTP exit codes while preserving the original output and hex code.
+    /// </summary>
+    internal static string FormatFailureMessage(int exitCode, string rawMessage, string? appId = null)
+    {
+        var baseMsg = $"{rawMessage} (exit code 0x{exitCode:X8})";
+        var hint = exitCode switch
+        {
+            unchecked((int)0x8A150114) => "Publisher blocked winget upgrades; update from inside the app or its official updater.",
+            unchecked((int)0x80190193) => "Download server returned HTTP 403 Forbidden; retry later or download directly from the vendor site.",
+            unchecked((int)0x8A150049) => "MSI installer failed (app may be open or scope conflicts); close the app or reinstall cleanly.",
+            unchecked((int)0x8A15008E) => string.IsNullOrWhiteSpace(appId)
+                ? "Install technology changed between versions; uninstall the previous version first."
+                : $"Install technology changed between versions; run 'winget upgrade --id {appId} --uninstall-previous' or reinstall cleanly.",
+            _ => null,
+        };
+
+        return hint is null ? baseMsg : $"{baseMsg} — {hint}";
     }
 
     /// <summary>

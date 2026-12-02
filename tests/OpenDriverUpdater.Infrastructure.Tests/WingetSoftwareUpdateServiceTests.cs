@@ -38,7 +38,8 @@ public class WingetSoftwareUpdateServiceTests
         var runner = new FakeProcessRunner((_, _, _, _) => Task.FromResult(new ProcessRunResult(0, ListOutput, "")));
         await Create(runner).GetInstalledAppsAsync(refreshSources: true);
 
-        Assert.Equal(new[] { "source", "update" }, runner.Calls[0].Arguments.Take(2).ToArray());
+        Assert.Equal(new[] { "source", "update", "--disable-interactivity" }, runner.Calls[0].Arguments.ToArray());
+        Assert.DoesNotContain("--accept-source-agreements", runner.Calls[0].Arguments);
         Assert.Equal("list", runner.Calls[1].Arguments[0]);
     }
 
@@ -113,5 +114,31 @@ public class WingetSoftwareUpdateServiceTests
 
         Assert.False(result.Success);
         Assert.Empty(runner.Calls);
+    }
+
+    [Theory]
+    [InlineData(unchecked((int)0x8A150114), "0x8A150114", "Publisher blocked winget upgrades")]
+    [InlineData(unchecked((int)0x80190193), "0x80190193", "HTTP 403 Forbidden")]
+    [InlineData(unchecked((int)0x8A150049), "0x8A150049", "MSI installer failed")]
+    [InlineData(unchecked((int)0x8A15008E), "0x8A15008E", "--uninstall-previous")]
+    public async Task Update_KnownWingetExitCodes_IncludeActionableGuidance(
+        int exitCode, string expectedHex, string expectedHintSnippet)
+    {
+        var runner = new FakeProcessRunner((_, _, _, _) =>
+            Task.FromResult(new ProcessRunResult(exitCode, "Installer error", "")));
+        var app = new InstalledApp
+        {
+            Name = "SampleApp",
+            Id = "Vendor.SampleApp",
+            InstalledVersion = "1.0.0",
+            AvailableVersion = "2.0.0",
+            Source = "winget"
+        };
+
+        var result = await Create(runner).UpdateAsync(app);
+
+        Assert.False(result.Success);
+        Assert.Contains(expectedHex, result.Message);
+        Assert.Contains(expectedHintSnippet, result.Message);
     }
 }
