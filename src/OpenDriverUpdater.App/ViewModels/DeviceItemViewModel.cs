@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenDriverUpdater.Core.Models;
+using OpenDriverUpdater.Core.Services;
 
 namespace OpenDriverUpdater.App.ViewModels;
 
@@ -20,14 +21,23 @@ public partial class DeviceItemViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UpdateStatusText))]
     [NotifyPropertyChangedFor(nameof(UpdateStatusBrush))]
+    [NotifyPropertyChangedFor(nameof(UpdateStatusTooltip))]
     [NotifyPropertyChangedFor(nameof(HasUpdateStatus))]
     private bool _isChecked;
 
-    /// <summary>The pending update for this device, or null if it is up to date.</summary>
+    /// <summary>Resolver outcome from the latest check, used to avoid reporting unverified devices as "Up to date".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdateStatusText))]
+    [NotifyPropertyChangedFor(nameof(UpdateStatusBrush))]
+    [NotifyPropertyChangedFor(nameof(UpdateStatusTooltip))]
+    private DeviceCheckOutcome? _checkOutcome;
+
+    /// <summary>The pending update for this device, or null if no update was recommended.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NeedsUpdate))]
     [NotifyPropertyChangedFor(nameof(UpdateStatusText))]
     [NotifyPropertyChangedFor(nameof(UpdateStatusBrush))]
+    [NotifyPropertyChangedFor(nameof(UpdateStatusTooltip))]
     private RecommendationViewModel? _update;
 
     public bool HasUpdateStatus => IsChecked;
@@ -42,17 +52,32 @@ public partial class DeviceItemViewModel : ObservableObject
         ? string.Empty
         : Update switch
         {
-            null => "Up to date",
             { IsCompleted: true, Status: "Restart Required" } => "Restart required",
             { IsCompleted: true } => "Up to date",
-            _ => "Needs updating",
+            not null => "Needs updating",
+            null => CheckOutcome switch
+            {
+                DeviceCheckOutcome.UpToDate => "Up to date",
+                DeviceCheckOutcome.Skipped => "Windows Update",
+                _ => "Not tracked",
+            },
         };
 
     public string UpdateStatusBrush => UpdateStatusText switch
     {
         "Needs updating" => "WarningBrush",
         "Restart required" => "WarningBrush",
-        _ => "SuccessBrush",
+        "Up to date" => "SuccessBrush",
+        _ => "TextBrush",
+    };
+
+    public string UpdateStatusTooltip => UpdateStatusText switch
+    {
+        "Windows Update" => "System or inbox Microsoft driver — managed by Windows Update.",
+        "Not tracked" => CheckOutcome == DeviceCheckOutcome.UntrustedOnly
+            ? "Candidate drivers were found, but none matched this device's exact hardware IDs."
+            : "No driver candidates were found for this device in the configured sources, so its update status is unknown.",
+        _ => UpdateStatusText,
     };
 
     partial void OnUpdateChanging(RecommendationViewModel? value)
@@ -77,6 +102,7 @@ public partial class DeviceItemViewModel : ObservableObject
             OnPropertyChanged(nameof(NeedsUpdate));
             OnPropertyChanged(nameof(UpdateStatusText));
             OnPropertyChanged(nameof(UpdateStatusBrush));
+            OnPropertyChanged(nameof(UpdateStatusTooltip));
         }
     }
 }

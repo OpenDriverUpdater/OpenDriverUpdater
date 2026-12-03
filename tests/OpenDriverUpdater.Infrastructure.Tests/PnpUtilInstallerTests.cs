@@ -285,4 +285,90 @@ public sealed class PnpUtilInstallerTests
         Assert.Equal(4, startInfo.ArgumentList.Count);
         Assert.Equal(@"C:\Program Files\Sürücü Paketi\driver.inf", startInfo.ArgumentList[1]);
     }
+
+    [Fact]
+    public void ParsePnpUtilOutput_SpanishSinglePackageExit0_ParsesCountsAndSucceeds()
+    {
+        const string spanishStdout =
+            "Herramienta PnP de Microsoft\n\n" +
+            "Procesando archivo INF:      qcwlan64.inf\n" +
+            "El paquete de controladores se agregó correctamente.\n" +
+            "Nombre publicado:            oem83.inf\n" +
+            "Paquete de controladores instalado en el dispositivo: PCI\\VEN_17CB&DEV_1107\n\n" +
+            "Paquetes de controladores totales:              1\n" +
+            "Paquetes de controladores agregados:            1\n";
+
+        var (total, added, restart, success) = PnpUtilInstaller.ParsePnpUtilOutput(0, spanishStdout);
+
+        Assert.Equal(1, total);
+        Assert.Equal(1, added);
+        Assert.False(restart);
+        Assert.True(success);
+    }
+
+    [Fact]
+    public void ParsePnpUtilOutput_SpanishMultiInfExit259_ParsesPartialAddAsSuccess()
+    {
+        const string spanishMultiInf =
+            "Herramienta PnP de Microsoft\n\n" +
+            "Procesando archivo INF:      amdocl.inf\n" +
+            "El paquete de controladores ya existe en el sistema.\n" +
+            "Procesando archivo INF:      amduw23e.inf\n" +
+            "El paquete de controladores se agregó correctamente.\n" +
+            "Nombre publicado:            oem84.inf\n" +
+            "Procesando archivo INF:      u0203628.inf\n" +
+            "El paquete de controladores se agregó correctamente.\n" +
+            "Nombre publicado:            oem85.inf\n\n" +
+            "Paquetes de controladores totales:              5\n" +
+            "Paquetes de controladores agregados:            3\n";
+
+        var (total, added, restart, success) = PnpUtilInstaller.ParsePnpUtilOutput(259, spanishMultiInf);
+
+        Assert.Equal(5, total);
+        Assert.Equal(3, added);
+        Assert.False(restart);
+        Assert.True(success);
+    }
+
+    [Fact]
+    public void ParsePnpUtilOutput_Exit259AllUpToDateWithoutErrors_TreatsAsSuccess()
+    {
+        const string spanishUpToDate =
+            "Paquetes de controladores totales:              5\n" +
+            "Paquetes de controladores agregados:            0\n";
+
+        var (total, added, _, success) = PnpUtilInstaller.ParsePnpUtilOutput(259, spanishUpToDate);
+
+        Assert.Equal(5, total);
+        Assert.Equal(0, added);
+        Assert.True(success);
+    }
+
+    [Fact]
+    public void ParsePnpUtilOutput_SpanishRestartNotice_SetsRequiresRestart()
+    {
+        const string spanishRestart =
+            "Paquetes de controladores totales: 1\n" +
+            "Paquetes de controladores agregados: 1\n" +
+            "Es necesario reiniciar el sistema para completar la operación.\n";
+
+        var (_, _, restart, success) = PnpUtilInstaller.ParsePnpUtilOutput(0, spanishRestart);
+
+        Assert.True(restart);
+        Assert.True(success);
+    }
+
+    [Fact]
+    public void ParsePnpUtilOutput_AccessDeniedExit5WithZeroAdded_ReturnsFailure()
+    {
+        const string errorOut =
+            "Total driver packages: 1\n" +
+            "Added driver packages: 0\n";
+
+        var (total, added, _, success) = PnpUtilInstaller.ParsePnpUtilOutput(5, errorOut, "Access is denied.");
+
+        Assert.Equal(1, total);
+        Assert.Equal(0, added);
+        Assert.False(success);
+    }
 }

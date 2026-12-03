@@ -1,3 +1,4 @@
+using System.Net;
 using HtmlAgilityPack;
 using OpenDriverUpdater.Core.Enums;
 using OpenDriverUpdater.Core.Interfaces;
@@ -13,21 +14,39 @@ public sealed class MicrosoftCatalogSource : IDriverSource
 {
     private readonly HttpClient _httpClient;
     private readonly ILoggerService _logger;
+    private readonly TimeSpan _requestDelay;
+    private readonly TimeSpan _retryBaseDelay;
+    private readonly SemaphoreSlim _throttleGate = new(1, 1);
+    private DateTime _lastRequestUtc = DateTime.MinValue;
+
     private const string CatalogBaseUrl = "https://www.catalog.update.microsoft.com/Search.aspx";
+    internal const int MaxQueriesPerDevice = 3;
+    private const int MaxRetries = 2;
 
     public SourceType SourceType => SourceType.MicrosoftCatalog;
 
     public MicrosoftCatalogSource(HttpClient httpClient, ILoggerService logger)
+        : this(httpClient, logger, TimeSpan.FromMilliseconds(450), TimeSpan.FromSeconds(1))
+    {
+    }
+
+    internal MicrosoftCatalogSource(
+        HttpClient httpClient,
+        ILoggerService logger,
+        TimeSpan requestDelay,
+        TimeSpan retryBaseDelay)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _requestDelay = requestDelay;
+        _retryBaseDelay = retryBaseDelay;
     }
 
     public async Task<IReadOnlyList<CandidateDriver>> SearchAsync(
         DeviceInfo device, CancellationToken cancellationToken = default)
     {
         // Sorgular en özgülden en genele sıralı: tam donanım kimliği, sonra
-        // &REV / &SUBSYS soyulmuş varyantlar. İlk sonuç veren sorguda dur —
+        // &REV / &MI / &SUBSYS soyulmuş varyantlar. İlk sonuç veren sorguda dur —
         // daha özgül eşleşme her zaman daha iyi sürücüdür ve Catalog'a
         // gereksiz istek atmayı önler.
         foreach (var query in BuildSearchQueries(device.HardwareIds))
@@ -36,7 +55,7 @@ public sealed class MicrosoftCatalogSource : IDriverSource
             try
             {
                 var searchUrl = $"{CatalogBaseUrl}?q={Uri.EscapeDataString(query)}";
-                var response = await _httpClient.GetStringAsync(searchUrl, cancellationToken);
+                var response = await FetchWithThrottleAndRetryAsync(searchUrl, cancellationToken);
 
                 var parsed = ParseCatalogResponse(response, query);
                 if (parsed.Count > 0)
@@ -56,17 +75,80 @@ public sealed class MicrosoftCatalogSource : IDriverSource
         return Array.Empty<CandidateDriver>();
     }
 
+    private async Task<string> FetchWithThrottleAndRetryAsync(string searchUrl, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            await WaitForRateLimitSlotAsync(cancellationToken);
+
+            using var response = await _httpClient.GetAsync(searchUrl, cancellationToken);
+            if (response.IsSuccessStatusCode)
+                return await response.Content.ReadAsStringAsync(cancellationToken);
+
+            var isTransient = response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable;
+            if (!isTransient || attempt >= MaxRetries)
+            {
+                response.EnsureSuccessStatusCode();
+            }
+
+            var backoff = ResolveBackoffDelay(response, attempt);
+            _logger.Warn("Microsoft Catalog returned HTTP {Status}; retrying in {DelayMs} ms (attempt {Attempt}/{MaxRetries})",
+                (int)response.StatusCode, (int)backoff.TotalMilliseconds, attempt + 1, MaxRetries);
+
+            if (backoff > TimeSpan.Zero)
+                await Task.Delay(backoff, cancellationToken);
+        }
+    }
+
+    private async Task WaitForRateLimitSlotAsync(CancellationToken cancellationToken)
+    {
+        if (_requestDelay <= TimeSpan.Zero)
+            return;
+
+        await _throttleGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_lastRequestUtc != DateTime.MinValue)
+            {
+                var elapsed = DateTime.UtcNow - _lastRequestUtc;
+                if (elapsed < _requestDelay)
+                    await Task.Delay(_requestDelay - elapsed, cancellationToken);
+            }
+
+            _lastRequestUtc = DateTime.UtcNow;
+        }
+        finally
+        {
+            _throttleGate.Release();
+        }
+    }
+
+    private TimeSpan ResolveBackoffDelay(HttpResponseMessage response, int attempt)
+    {
+        var retryAfter = response.Headers.RetryAfter?.Delta;
+        if (retryAfter is { TotalMilliseconds: > 0 })
+        {
+            var capped = TimeSpan.FromMilliseconds(Math.Min(retryAfter.Value.TotalMilliseconds, 10_000));
+            return capped;
+        }
+
+        return TimeSpan.FromMilliseconds(_retryBaseDelay.TotalMilliseconds * (1 << attempt));
+    }
+
     /// <summary>
-    /// Donanım kimliklerinden arama sorguları üretir: tam kimlik, ardından
-    /// giderek kısalan varyantlar (&REV, &SUBSYS soyularak, en son VEN&DEV).
-    /// Catalog metin araması genelde kısa forma yayınlanan sürücüleri bulur.
+    /// Donanım kimliklerinden arama sorguları üretir: tam kimlik (örnek son eki olmadan),
+    /// ardından giderek kısalan varyantlar (&REV, &MI, &SUBSYS soyularak).
+    /// Katalog kota/hız sınırını korumak için cihaz başına en fazla 3 sorgu üretir.
     /// </summary>
-    private static IReadOnlyList<string> BuildSearchQueries(IReadOnlyList<string> hardwareIds)
+    internal static IReadOnlyList<string> BuildSearchQueries(IReadOnlyList<string> hardwareIds)
     {
         var queries = new List<string>();
 
         void Add(string q)
         {
+            if (queries.Count >= MaxQueriesPerDevice)
+                return;
+
             if (!string.IsNullOrWhiteSpace(q) &&
                 !queries.Contains(q, StringComparer.OrdinalIgnoreCase))
             {
@@ -74,16 +156,41 @@ public sealed class MicrosoftCatalogSource : IDriverSource
             }
         }
 
-        foreach (var id in hardwareIds)
+        foreach (var rawId in hardwareIds)
         {
-            // CC_ (device class) varyantları çok genel — atla.
-            if (id.Contains("&CC_", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(rawId))
                 continue;
+
+            // CC_ / Class_ / generic USB hub or composite IDs are too broad — skip.
+            if (rawId.Contains("&CC_", StringComparison.OrdinalIgnoreCase) ||
+                rawId.Contains("\\CC_", StringComparison.OrdinalIgnoreCase) ||
+                rawId.Contains("\\Class_", StringComparison.OrdinalIgnoreCase) ||
+                rawId.Equals(@"USB\COMPOSITE", StringComparison.OrdinalIgnoreCase) ||
+                rawId.StartsWith(@"USB\ROOT_HUB", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            // Strip instance suffix if a full PnP DeviceID slipped through (e.g. PCI\VEN_...&DEV_...\3&1158&0)
+            var firstSlash = rawId.IndexOf('\\');
+            var lastSlash = rawId.LastIndexOf('\\');
+            var id = (firstSlash > 0 && lastSlash > firstSlash)
+                ? rawId[..lastSlash]
+                : rawId;
 
             Add(id);
 
             var revIdx = id.IndexOf("&REV_", StringComparison.OrdinalIgnoreCase);
             if (revIdx > 0) Add(id[..revIdx]);
+
+            var miIdx = id.IndexOf("&MI_", StringComparison.OrdinalIgnoreCase);
+            if (miIdx > 0)
+            {
+                var withoutMi = id[..miIdx];
+                Add(withoutMi);
+                var revBeforeMi = withoutMi.IndexOf("&REV_", StringComparison.OrdinalIgnoreCase);
+                if (revBeforeMi > 0) Add(withoutMi[..revBeforeMi]);
+            }
 
             var subsysIdx = id.IndexOf("&SUBSYS_", StringComparison.OrdinalIgnoreCase);
             if (subsysIdx > 0) Add(id[..subsysIdx]);

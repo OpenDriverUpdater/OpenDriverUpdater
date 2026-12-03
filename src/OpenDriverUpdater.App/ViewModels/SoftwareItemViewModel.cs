@@ -63,6 +63,8 @@ public partial class SoftwareItemViewModel : ObservableObject
         : IsCompleted ? "Up to date"
         : App.HasUpdate ? "Needs updating"
         : App.IsTracked ? "Up to date"
+        : WingetTextUtil.IsMicrosoftMsix(App.Id) ? "Windows / Store"
+        : WingetTextUtil.IsThirdPartyMsix(App.Id) ? "MSIX"
         : "Not tracked";
 
     public string UpdateStatusBrush => UpdateStatusText switch
@@ -72,9 +74,13 @@ public partial class SoftwareItemViewModel : ObservableObject
         _ => "TextBrush",
     };
 
-    public string UpdateStatusTooltip => UpdateStatusText == "Not tracked"
-        ? "winget can't match this app to a package source, so it can't tell whether a newer version exists."
-        : UpdateStatusText;
+    public string UpdateStatusTooltip => UpdateStatusText switch
+    {
+        "Windows / Store" => "Windows or Microsoft Store package — updated through Microsoft Store or Windows Update.",
+        "MSIX" => "Third-party MSIX package not matched to a winget source.",
+        "Not tracked" => "winget can't match this app to a package source, so it can't tell whether a newer version exists.",
+        _ => UpdateStatusText,
+    };
 
     partial void OnIsBusyChanged(bool value) => BusyChanged?.Invoke(this, EventArgs.Empty);
 
@@ -93,6 +99,12 @@ public partial class SoftwareItemViewModel : ObservableObject
 
             if (result.Success)
             {
+                if (!string.IsNullOrWhiteSpace(App.AvailableVersion))
+                {
+                    App.InstalledVersion = App.AvailableVersion;
+                    App.AvailableVersion = null;
+                    OnPropertyChanged(nameof(App));
+                }
                 Status = result.Message;
                 IsCompleted = true;
             }
