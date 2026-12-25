@@ -52,20 +52,27 @@ public partial class SoftwareItemViewModel : ObservableObject
     public bool HasStatus => !string.IsNullOrEmpty(Status);
 
     /// <summary>Checked, a newer version exists, and it hasn't been installed yet.</summary>
-    public bool NeedsUpdate => IsChecked && App.HasUpdate && !IsCompleted;
+    public bool NeedsUpdate => IsChecked && App?.HasUpdate == true && !IsCompleted;
 
-    public bool CanUpdate => NeedsUpdate && App.IsTracked && !IsBusy && !IsLocked;
+    public bool CanUpdate => NeedsUpdate && App?.IsTracked == true && !IsBusy && !IsLocked;
 
-    public string SourceText => App.IsTracked ? App.Source! : "—";
+    public string SourceText => App?.IsTracked == true ? App.Source! : "—";
 
-    public string UpdateStatusText => !IsChecked
-        ? string.Empty
-        : IsCompleted ? "Up to date"
-        : App.HasUpdate ? "Needs updating"
-        : App.IsTracked ? "Up to date"
-        : WingetTextUtil.IsMicrosoftMsix(App.Id) ? "Windows / Store"
-        : WingetTextUtil.IsThirdPartyMsix(App.Id) ? "MSIX"
-        : "Not tracked";
+    public string UpdateStatusText
+    {
+        get
+        {
+            if (!IsChecked) return string.Empty;
+            if (IsCompleted) return "Up to date";
+            // App might be null during initialization or disposal
+            if (App is null) return "Not tracked";
+            if (App.HasUpdate) return "Needs updating";
+            if (App.IsTracked) return "Up to date";
+            if (WingetTextUtil.IsMicrosoftMsix(App.Id)) return "Windows / Store";
+            if (WingetTextUtil.IsThirdPartyMsix(App.Id)) return "MSIX";
+            return "Not tracked";
+        }
+    }
 
     public string UpdateStatusBrush => UpdateStatusText switch
     {
@@ -89,6 +96,8 @@ public partial class SoftwareItemViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRunUpdate))]
     private async Task UpdateAsync()
     {
+        if (App is null) return;
+
         try
         {
             IsBusy = true;

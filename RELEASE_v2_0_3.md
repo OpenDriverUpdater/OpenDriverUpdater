@@ -94,4 +94,13 @@ eklemelisiniz. Aksi takdirde prerelease olarak işaretlenecek.
 
 ## 🎯 Sürüm Değişiklikleri (v2.0.3)
 
+### 🐛 Bug Düzeltmeleri
+- **SoftwareItemViewModel crash'ini düzelt**: `UpdateStatusText` özelliği artık güvenli null kontrolü ile geliştirildi. `App.HasUpdate` ifadesindeki olası çakışmayı önledik.
+- **CI signing sorununu çöz**: `WIN_CERT_PASSWORD` secret'ı kontrol edilmediği için imzalama işlemi başarısız olmuştu. Şimdi hem `WIN_CERT_PFX_BASE64` hem de `WIN_CERT_PASSWORD` secret'ları eksikse release imzasız olarak oluşturuluyor.
+
+### 🔧 Kod İyileştirmeleri
+- `UpdateStatusText` ternary ifadesi property getter'ına dönüştürüldü (daha okunabilir)
+- `NeedsUpdate`, `CanUpdate`, `SourceText` özelliklerine null güvenliği eklendi
+- `UpdateAsync` metoduna ilk sefer null App kontrolü eklendi
+
 (Release notları GitHub'da otomatik oluşturulur - `gh release create` ile `--generate-notes`)
