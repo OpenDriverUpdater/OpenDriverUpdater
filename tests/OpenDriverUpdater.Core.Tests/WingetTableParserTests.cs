@@ -112,4 +112,19 @@ public class WingetTableParserTests
         Assert.Empty(WingetTableParser.Parse("No installed package found matching input criteria."));
         Assert.Empty(WingetTableParser.Parse(string.Empty));
     }
+
+    [Theory]
+    [InlineData(@"MSIX\Microsoft.WindowsNotepad_11.2609.11.0_x64__8wekyb3d8bbwe", true, false)]
+    [InlineData(@"MSIX\Microsoft.XboxDevices_2610.2611.13001.0_x64__8wekyb3d8bbwe", true, false)]
+    [InlineData(@"MSIX\MicrosoftWindows.CrossDevice_0.26101.77.0_x64__cw5n1h2txyewy", true, false)]
+    [InlineData(@"MSIX\WinRAR.ShellExtension_1.0.0.2_x64__d41757c29f612", false, true)]
+    [InlineData(@"MSIX\MediaArea.MediaInfo_26.10.0.0_x64__12345", false, true)]
+    [InlineData(@"ARP\Machine\X64\AMD_Chipset_IODrivers", false, false)]
+    [InlineData(@"Git.Git", false, false)]
+    public void MsixClassification_DistinguishesMicrosoftStoreFromThirdParty(
+        string appId, bool expectedMicrosoft, bool expectedThirdParty)
+    {
+        Assert.Equal(expectedMicrosoft, WingetTextUtil.IsMicrosoftMsix(appId));
+        Assert.Equal(expectedThirdParty, WingetTextUtil.IsThirdPartyMsix(appId));
+    }
 }

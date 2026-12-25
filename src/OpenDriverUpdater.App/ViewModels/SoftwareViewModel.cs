@@ -181,12 +181,15 @@ public partial class SoftwareViewModel : ObservableObject
             Fill(apps, isChecked: true);
 
             var updates = Apps.Count(a => a.NeedsUpdate);
-            var untracked = Apps.Count(a => !a.App.IsTracked);
+            var storeOrMsix = Apps.Count(a => a.UpdateStatusText is "Windows / Store" or "MSIX");
+            var untracked = Apps.Count(a => a.UpdateStatusText == "Not tracked");
             var summary = updates == 0
                 ? "All tracked apps are up to date."
                 : $"{updates} app{(updates == 1 ? "" : "s")} need{(updates == 1 ? "s" : "")} updating.";
+            if (storeOrMsix > 0)
+                summary += $" {storeOrMsix} Windows / Store or MSIX package{(storeOrMsix == 1 ? "" : "s")}.";
             if (untracked > 0)
-                summary += $" {untracked} app{(untracked == 1 ? " isn't" : "s aren't")} tracked by winget, so {(untracked == 1 ? "its" : "their")} update status is unknown.";
+                summary += $" {untracked} app{(untracked == 1 ? " isn't" : "s aren't")} tracked by winget.";
             StatusMessage = summary;
 
             App.DiscordPresence.SetPresence($"{updates} app updates found", "Ready");

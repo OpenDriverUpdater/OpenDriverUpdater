@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenDriverUpdater.Core.Enums;
 using OpenDriverUpdater.Core.Models;
+using OpenDriverUpdater.Core.Services;
 
 namespace OpenDriverUpdater.App.ViewModels;
 
@@ -198,17 +199,23 @@ public partial class DevicesViewModel : ObservableObject
                 .GroupBy(r => r.DeviceId, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
+            var resolverService = App.Resolver as DriverResolverService;
+
             foreach (var item in Devices)
             {
                 item.Update = byDevice.TryGetValue(item.Device.Id, out var rec)
                     ? new RecommendationViewModel(rec)
                     : null;
+                item.CheckOutcome = resolverService?.GetLastOutcome(item.Device.Id)
+                    ?? (item.Update is not null ? DeviceCheckOutcome.UpdateAvailable : DeviceCheckOutcome.UpToDate);
                 item.IsChecked = true;
             }
 
-            // Devices that need updating go to the top.
+            // Devices that need updating go to the top, followed by tracked Up to date, Windows Update, then Not tracked.
             var reordered = Devices
                 .OrderByDescending(d => d.NeedsUpdate)
+                .ThenByDescending(d => d.CheckOutcome == DeviceCheckOutcome.UpToDate)
+                .ThenByDescending(d => d.CheckOutcome == DeviceCheckOutcome.Skipped)
                 .ThenByDescending(d => GetPriority(d.Device))
                 .ThenBy(d => d.Device.Class)
                 .ThenBy(d => d.Device.Name)
@@ -218,9 +225,13 @@ public partial class DevicesViewModel : ObservableObject
                 Devices.Add(item);
 
             var count = byDevice.Count;
-            StatusMessage = count == 0
-                ? "All devices are up to date."
+            var untracked = Devices.Count(d => d.UpdateStatusText == "Not tracked");
+            var summary = count == 0
+                ? "All tracked devices are up to date."
                 : $"{count} device{(count == 1 ? "" : "s")} need{(count == 1 ? "s" : "")} updating.";
+            if (untracked > 0)
+                summary += $" {untracked} device{(untracked == 1 ? " has" : "s have")} no tracked driver source.";
+            StatusMessage = summary;
             App.DiscordPresence.SetPresence($"{count} updates found", "Ready to install");
         }
         catch (Exception ex)

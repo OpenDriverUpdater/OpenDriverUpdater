@@ -75,6 +75,7 @@
                                     <Border CornerRadius="10" Padding="10,3" VerticalAlignment="Center"
                                             BorderThickness="1"
                                             BorderBrush="{Binding UpdateStatusBrush, Converter={StaticResource ResourceConverter}}"
+                                            ToolTipService.ToolTip="{Binding UpdateStatusTooltip}"
                                             Visibility="{Binding HasUpdateStatus, Converter={StaticResource BoolToVisibilityConverter}}">
                                         <TextBlock Text="{Binding UpdateStatusText}" FontSize="12" FontWeight="SemiBold"
                                                    Foreground="{Binding UpdateStatusBrush, Converter={StaticResource ResourceConverter}}" />
