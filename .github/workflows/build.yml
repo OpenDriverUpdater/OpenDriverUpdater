@@ -49,8 +49,8 @@ jobs:
           "signed=false" >> $env:GITHUB_OUTPUT
           exit 0
         }
-        if ([string]::IsNullOrEmpty($env:WIN_CERT_B64)) {
-          Write-Host "::warning::WIN_CERT_PFX_BASE64 secret yok. Release imzasız olacak (prerelease)."
+        if ([string]::IsNullOrEmpty($env:WIN_CERT_B64) -or [string]::IsNullOrEmpty($env:WIN_CERT_PASSWORD)) {
+          Write-Host "::warning::WIN_CERT_PFX_BASE64 veya WIN_CERT_PASSWORD secret yok. Release imzasız olacak (prerelease)."
           "signed=false" >> $env:GITHUB_OUTPUT
           exit 0
         }
@@ -60,7 +60,10 @@ jobs:
           Sort-Object FullName -Descending | Select-Object -First 1
         if (-not $signtool) { throw "signtool.exe bulunamadı" }
         & $signtool.FullName sign /f $pfx /p $env:WIN_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 ./publish/win-app/OpenDriverUpdater.exe
-        if ($LASTEXITCODE -ne 0) { throw "İmzalama başarısız" }
+        if ($LASTEXITCODE -ne 0) {
+          Remove-Item $pfx -Force
+          throw "İmzalama başarısız: signtool çıkış kodu $LASTEXITCODE"
+        }
         Remove-Item $pfx -Force
         "signed=true" >> $env:GITHUB_OUTPUT
     - name: Upload Windows App Artifact
