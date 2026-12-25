@@ -62,8 +62,6 @@ public partial class SoftwareItemViewModel : ObservableObject
         ? string.Empty
         : IsCompleted ? "Up to date"
         : App.HasUpdate ? "Needs updating"
-        : App.IsTracked && App.HasUpdate ? "Up to date"
-        : App.IsTracked ? "Not tracked — winget can't determine update availability"
         : App.IsTracked ? "Up to date"
         : WingetTextUtil.IsMicrosoftMsix(App.Id) ? "Windows / Store"
         : WingetTextUtil.IsThirdPartyMsix(App.Id) ? "MSIX"
