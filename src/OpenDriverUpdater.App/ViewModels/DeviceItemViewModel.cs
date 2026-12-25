@@ -52,7 +52,6 @@ public partial class DeviceItemViewModel : ObservableObject
         ? string.Empty
         : Update switch
         {
-            null => "No suitable driver found",
             { IsCompleted: true, Status: "Restart Required" } => "Restart required",
             { IsCompleted: true } => "Up to date",
             not null => "Needs updating",

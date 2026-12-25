@@ -101,7 +101,11 @@ public sealed class DigitalSignatureValidator : ISignatureValidator
 
         try
         {
+            // Suppress obsolete warning - X509Certificate.CreateFromSignedFile still works on Windows
+            // but .NET recommends migrating to X509CertificateLoader (which doesn't have LoadFromSignedFile in .NET 11)
+#pragma warning disable SYSLIB0057
             var cert = X509Certificate.CreateFromSignedFile(filePath);
+#pragma warning restore SYSLIB0057
             return new X509Certificate2(cert);
         }
         catch
