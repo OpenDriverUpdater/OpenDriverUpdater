@@ -45,6 +45,7 @@ Web/privacy.html
 Web/webpack.config.js
 
 ## Misc
+.wrangler/
 *.tmp
 *.bak
 *.swp

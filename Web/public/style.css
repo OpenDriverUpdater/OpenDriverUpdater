@@ -3,6 +3,21 @@
    â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
 /* â”€â”€ Reset & Root â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* Announcement banner */
+.announcement-banner {
+    display: none;
+    max-width: 1100px;
+    margin: 0 auto 24px;
+    padding: 14px 18px;
+    border: 1px solid rgba(125, 211, 252, .28);
+    border-radius: 12px;
+    background: rgba(125, 211, 252, .08);
+    color: var(--text, #e5e7eb);
+}
+.announcement-banner.is-visible { display: block; }
+.announcement-banner strong { color: #fff; }
+.announcement-banner p { margin: 4px 0 0; color: var(--text-dim, #a7b0c0); }
+
 *,
 *::before,
 *::after {

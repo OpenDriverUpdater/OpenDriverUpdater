@@ -156,11 +156,28 @@
         }
     }
 
+    async function fetchAnnouncements() {
+        try {
+            const resp = await fetch('/api/announcements', { cache: 'no-store' });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            const announcement = data.announcements?.[0];
+            const banner = document.getElementById('announcement-banner');
+            if (!announcement || !banner) return;
+            document.getElementById('announcement-title').textContent = announcement.title;
+            document.getElementById('announcement-body').textContent = announcement.body;
+            banner.classList.add('is-visible');
+        } catch (err) {
+            console.warn('Duyurular alınamadı:', err);
+        }
+    }
+
     // ── Init ──────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', () => {
         addStagger();
         revealElements();
         animateCounter();
         fetchLatestRelease();
+        fetchAnnouncements();
     });
 })();

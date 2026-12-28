@@ -286,7 +286,7 @@ app.get('/api/announcements', async (c) => {
      WHERE is_active = 1 ORDER BY created_at DESC LIMIT 10`,
   ).all<{ id: string; title: string; body: string; created_at: number }>();
   return c.json({ announcements: results }, 200, {
-    'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600',
+    'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': '*',
   });
 });
