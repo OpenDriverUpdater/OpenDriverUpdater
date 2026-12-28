@@ -59,7 +59,8 @@ public sealed class SerilogLoggerService : ILoggerService
         if (!looksLikePath)
             return value;
 
-        var fileName = Path.GetFileName(value);
-        return string.IsNullOrWhiteSpace(fileName) ? "[REDACTED]" : fileName;
+        // Never retain even the basename: it may contain a user name or a
+        // sensitive package name, and CodeQL correctly treats it as cleartext.
+        return "[REDACTED_PATH]";
     }
 }
