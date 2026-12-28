@@ -24,14 +24,22 @@ public sealed class PnpHardwareScanner : IHardwareScanner
 
         try
         {
+            var pnputilPath = Path.Combine(Environment.SystemDirectory, "pnputil.exe");
+            if (!OperatingSystem.IsWindows() || !File.Exists(pnputilPath))
+            {
+                _logger.Warn("pnputil.exe is unavailable on this platform");
+                return devices;
+            }
+
             var startInfo = new ProcessStartInfo
             {
-                FileName = "pnputil",
-                Arguments = "/enum-devices /connected",
+                FileName = pnputilPath,
                 RedirectStandardOutput = true,
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
+            startInfo.ArgumentList.Add("/enum-devices");
+            startInfo.ArgumentList.Add("/connected");
 
             using var process = Process.Start(startInfo);
             if (process is null)

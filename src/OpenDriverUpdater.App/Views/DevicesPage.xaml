@@ -34,10 +34,10 @@
                             <Grid ColumnSpacing="20">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="120" />
-                                    <ColumnDefinition Width="160" />
-                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" MinWidth="220" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="130" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
@@ -71,7 +71,7 @@
                                 </StackPanel>
 
                                 <!-- Update status + Install -->
-                                <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" MinWidth="200" HorizontalAlignment="Right">
+                                <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Right">
                                     <Border CornerRadius="10" Padding="10,3" VerticalAlignment="Center"
                                             BorderThickness="1"
                                             BorderBrush="{Binding UpdateStatusBrush, Converter={StaticResource ResourceConverter}}"
