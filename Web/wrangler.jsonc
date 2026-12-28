@@ -1,46 +1,51 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "opendriverupdater",
-  "main": "src/worker.ts",
-  "compatibility_date": "2026-11-18",
-  "compatibility_flags": ["nodejs_compat"],
-
-  // Serve Astro's static output; only API routes need the Worker first.
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
-  },
-
-  // Cloudflare D1 (SQLite) — drivers + announcements
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "opendriverupdater-db",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
-      "migrations_dir": "migrations"
-    }
-  ],
-
-  // Cloudflare R2 — driver installer files (.exe/.zip)
-  "r2_buckets": [
-    {
-      "binding": "BUCKET",
-      "bucket_name": "opendriverupdater-files",
-      "preview_bucket_name": "opendriverupdater-files-dev"
-    }
-  ],
-
-  // Public config (non-secret). Secrets go via `wrangler secret put`.
-  "vars": {
-    "TEAM_DOMAIN": "crty-sec.cloudflareaccess.com",
-    "ACCESS_AUD": "197077beeef5c4232c2d60afb23c5aaaa657e23b8147374e9953639e4a025ddd"
-  },
-
-  // Workers Logs + Traces
-  "observability": {
-    "enabled": true,
-    "logs": { "enabled": true, "head_sampling_rate": 1 },
-    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
-  }
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "opendriverupdater",
+	"main": "src/worker.ts",
+	"compatibility_date": "2026-11-18",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	// Serve Astro's static output; only API routes need the Worker first.
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	// Cloudflare D1 (SQLite) — drivers + announcements
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "opendriverupdater-db",
+			"database_id": "e848d555-d10e-4ccf-b65a-42c91099b743",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Cloudflare R2 — driver installer files (.exe/.zip)
+	"r2_buckets": [
+		{
+			"binding": "BUCKET",
+			"bucket_name": "opendriverupdater-files",
+			"preview_bucket_name": "opendriverupdater-files-dev"
+		}
+	],
+	// Public config (non-secret). Secrets go via `wrangler secret put`.
+	"vars": {
+		"TEAM_DOMAIN": "crty-sec.cloudflareaccess.com",
+		"ACCESS_AUD": "197077beeef5c4232c2d60afb23c5aaaa657e23b8147374e9953639e4a025ddd"
+	},
+	// Workers Logs + Traces
+	"observability": {
+		"enabled": true,
+		"logs": {
+			"enabled": true,
+			"head_sampling_rate": 1
+		},
+		"traces": {
+			"enabled": true,
+			"head_sampling_rate": 0.1
+		}
+	}
 }
