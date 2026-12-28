@@ -18,6 +18,8 @@
 .announcement-banner strong { color: #fff; }
 .announcement-banner p { margin: 4px 0 0; color: var(--text-dim, #a7b0c0); }
 
+main { padding-top: 86px; }
+
 *,
 *::before,
 *::after {
