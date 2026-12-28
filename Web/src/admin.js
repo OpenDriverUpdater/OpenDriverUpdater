@@ -27,7 +27,10 @@ import './admin.css';
   }
 
   async function api(path, opts = {}) {
-    const res = await fetch(path, opts);
+    const res = await fetch(path, {
+      credentials: 'same-origin',
+      ...opts,
+    });
     if (res.status === 401) {
       showStatus('Unauthorized — check your token.', 'error');
       throw new Error('Unauthorized');
@@ -216,7 +219,7 @@ import './admin.css';
     buildCategoryOptions();
     document.getElementById('token-save').onclick = () => {
       setToken(document.getElementById('token-input').value.trim());
-      loadDrivers().catch(() => {});
+      loadDrivers().catch((err) => showStatus(err.message, 'error'));
     };
     document.getElementById('token-logout').onclick = () => {
       setToken('');
@@ -227,10 +230,9 @@ import './admin.css';
     document.getElementById('announcement-form').onsubmit = onAnnouncementSubmit;
     document.getElementById('btn-cancel').onclick = resetForm;
 
-    const saved = getToken();
-    if (saved) {
-      loadDrivers().catch(() => showStatus('Could not load drivers — check token.', 'error'));
-    }
+    // The public driver list does not require admin authentication, so the
+    // panel should not appear empty just because no Bearer token is stored.
+    loadDrivers().catch((err) => showStatus(err.message, 'error'));
   }
 
   document.addEventListener('DOMContentLoaded', init);
