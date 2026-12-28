@@ -1,0 +1,26 @@
+{
+  "name": "opendriverupdater-web",
+  "version": "1.0.0",
+  "description": "OpenDriverUpdater landing page — Astro static build on Cloudflare Workers",
+  "private": true,
+  "scripts": {
+    "build": "astro build",
+    "dev": "astro dev",
+    "typecheck": "tsc --noEmit",
+    "deploy": "npm run build && wrangler deploy",
+    "dev:worker": "npm run build && wrangler dev",
+    "db:local": "wrangler d1 execute opendriverupdater-db --local --file=./schema.sql",
+    "db:remote": "wrangler d1 execute opendriverupdater-db --remote --file=./schema.sql"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261118.1",
+    "astro": "^7.4.0",
+    "cookie": "^2.0.2",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.164.0"
+  },
+  "dependencies": {
+    "hono": "^4.13.19",
+    "zod": "^4.6.7"
+  }
+}

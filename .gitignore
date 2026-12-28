@@ -24,8 +24,25 @@ publish/
 *.nupkg
 **/packages.lock.json
 
-## Web (ayrı deploy edilecek)
-Web/
+## Web build output and local secrets (source is tracked)
+Web/node_modules/
+Web/dist/
+Web/.astro/
+Web/.wrangler/
+Web/.dev.vars
+Web/.env
+Web/Web.zip
+Web/img/
+Web/Acik_Kaynak_16_Kategori_Secimleri/
+Web/motion.css
+Web/motion.js
+Web/script.js
+Web/src/index.js
+Web/src/index.template.html
+Web/src/privacy.template.html
+Web/src/admin.template.html
+Web/privacy.html
+Web/webpack.config.js
 
 ## Misc
 *.tmp

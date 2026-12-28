@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenDriverUpdater — Admin Panel</title>
+    <meta name="description" content="OpenDriverUpdater admin panel. Manage drivers, uploads, and announcements.">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#0a0e1a">
+    <link rel="icon" href="img/odu_favicon.ico" type="image/x-icon">
+</head>
+<body>
+    <header class="admin-header">
+        <div class="admin-header__inner">
+            <a href="/" class="admin-header__brand">
+                <img src="/img/logo_odu.webp" width="40" height="33" alt="ODU" class="admin-header__logo">
+                <span>OpenDriverUpdater <em>Admin</em></span>
+            </a>
+            <a href="/" class="btn btn--ghost btn--sm">&larr; Back to site</a>
+        </div>
+    </header>
+
+    <main class="admin">
+        <div class="admin__inner">
+
+            <div id="status" class="status" hidden></div>
+
+            
+            <section class="admin-card">
+                <div class="admin-card__header">
+                    <h2>API Token</h2>
+                    <p class="admin-card__desc">Cloudflare Access JWT is sent automatically. Use a Bearer token only when Access is unavailable; it is stored in this browser session only.</p>
+                </div>
+                <div class="admin-token">
+                    <input type="password" id="token-input" class="admin-input" placeholder="Paste admin Bearer token" autocomplete="off">
+                    <button id="token-save" class="btn btn--primary">Save &amp; Load</button>
+                    <button id="token-logout" class="btn btn--ghost">Logout</button>
+                </div>
+            </section>
+
+            
+            <section class="admin-card">
+                <div class="admin-card__header">
+                    <h2 id="form-title">Add Driver</h2>
+                    <p class="admin-card__desc">Metadata is stored in D1; the installer file (optional) is uploaded to R2.</p>
+                </div>
+                <form id="driver-form" class="admin-form">
+                    <div class="admin-form__grid">
+                        <label class="admin-field">
+                            <span>Driver name</span>
+                            <input id="driver_name" name="driver_name" class="admin-input" required minlength="2" maxlength="200">
+                        </label>
+                        <label class="admin-field">
+                            <span>Version</span>
+                            <input id="version" name="version" class="admin-input" required maxlength="64">
+                        </label>
+                        <label class="admin-field">
+                            <span>Category</span>
+                            <select id="category" name="category" class="admin-input" required></select>
+                        </label>
+                        <label class="admin-field">
+                            <span>OS version</span>
+                            <input id="os_version" name="os_version" class="admin-input" required maxlength="64" placeholder="Windows 11 x64">
+                        </label>
+                        <label class="admin-field admin-field--wide">
+                            <span>SHA-256 hash</span>
+                            <input id="file_hash_sha256" name="file_hash_sha256" class="admin-input" required pattern="[a-fA-F0-9]{64}" placeholder="64 hex characters">
+                        </label>
+                        <label class="admin-field admin-field--wide">
+                            <span>External file URL (optional — if not uploading to R2)</span>
+                            <input id="file_url" name="file_url" type="url" class="admin-input" placeholder="https://...">
+                        </label>
+                        <label class="admin-field admin-field--wide">
+                            <span>Installer file (optional — uploads to R2)</span>
+                            <input id="file" name="file" type="file" class="admin-input" accept=".exe,.zip,application/zip,application/octet-stream">
+                        </label>
+                        <label class="admin-check">
+                            <input id="is_active" name="is_active" type="checkbox" checked>
+                            <span>Active (visible on public API)</span>
+                        </label>
+                    </div>
+                    <div class="admin-form__actions">
+                        <button type="submit" class="btn btn--primary">Save Driver</button>
+                        <button type="button" id="btn-cancel" class="btn btn--ghost">Cancel Edit</button>
+                    </div>
+                </form>
+            </section>
+
+            
+            <section class="admin-card">
+                <div class="admin-card__header">
+                    <h2>Drivers</h2>
+                    <p class="admin-card__desc">Manage driver records and download statistics.</p>
+                </div>
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Version</th>
+                                <th>Category</th>
+                                <th>OS</th>
+                                <th>Downloads</th>
+                                <th>Active</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="drivers-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            
+            <section class="admin-card">
+                <div class="admin-card__header">
+                    <h2>New Announcement</h2>
+                    <p class="admin-card__desc">Publish a system notice shown to users.</p>
+                </div>
+                <form id="announcement-form" class="admin-form">
+                    <label class="admin-field">
+                        <span>Title</span>
+                        <input id="ann-title" name="title" class="admin-input" required maxlength="200">
+                    </label>
+                    <label class="admin-field">
+                        <span>Body</span>
+                        <textarea id="ann-body" name="body" class="admin-input admin-input--area" required maxlength="2000" rows="3"></textarea>
+                    </label>
+                    <div class="admin-form__actions">
+                        <button type="submit" class="btn btn--primary">Publish</button>
+                    </div>
+                </form>
+            </section>
+
+        </div>
+    </main>
+</body>
+</html>
+
+<script type="module">
+    import '../admin.js';
+</script>

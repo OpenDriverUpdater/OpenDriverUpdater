@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Wrangler / Workers
+.wrangler/
+.wrangler-dist/
+worker-configuration.d.ts
+.dev.vars
+.env
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS
+.DS_Store
+Thumbs.db

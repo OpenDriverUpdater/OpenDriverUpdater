@@ -1,0 +1,182 @@
+/* OpenDriverUpdater — Admin Panel styles (uses tokens from style.css) */
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* Header */
+.admin-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(6, 10, 20, 0.85);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--border);
+}
+.admin-header__inner {
+  max-width: var(--inner-max);
+  margin: 0 auto;
+  padding: 14px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.admin-header__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: #fff;
+}
+.admin-header__brand img {
+  width: 40px;
+  height: 33px;
+  object-fit: contain;
+}
+.admin-header__brand em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+/* Layout */
+.admin {
+  padding: 48px 0 96px;
+}
+.admin__inner {
+  max-width: var(--inner-max);
+  margin: 0 auto;
+  padding: 0 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* Status */
+.status {
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  font-size: 0.95rem;
+}
+.status--error { color: var(--red); border-color: rgba(248, 113, 113, 0.3); }
+.status--info  { color: var(--accent); }
+
+/* Cards */
+.admin-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 28px;
+}
+.admin-card__header { margin-bottom: 20px; }
+.admin-card__header h2 {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #fff;
+  margin-bottom: 4px;
+}
+.admin-card__desc {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+/* Token bar */
+.admin-token {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.admin-token .admin-input { flex: 1; min-width: 260px; }
+
+/* Inputs */
+.admin-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hover);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.95rem;
+  transition: border-color var(--duration) var(--ease);
+}
+.admin-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+.admin-input--area { resize: vertical; min-height: 80px; }
+
+/* Form */
+.admin-form { display: flex; flex-direction: column; gap: 18px; }
+.admin-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+.admin-field { display: flex; flex-direction: column; gap: 6px; }
+.admin-field--wide { grid-column: 1 / -1; }
+.admin-field > span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+.admin-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  grid-column: 1 / -1;
+}
+.admin-check input { accent-color: var(--accent); }
+.admin-form__actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Buttons (small variant reused) */
+.btn--sm { padding: 8px 14px; font-size: 13px; }
+.btn--danger { background: rgba(248, 113, 113, 0.12); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.3); }
+.btn--danger:hover { background: rgba(248, 113, 113, 0.2); transform: translateY(-1px); }
+
+/* Table */
+.admin-table-wrap { overflow-x: auto; }
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.admin-table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
+}
+.admin-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  vertical-align: middle;
+}
+.admin-table tbody tr:hover { background: var(--bg-card-hover); }
+.admin-table__mono { font-family: var(--mono); }
+.admin-table__empty { color: var(--text-dim); text-align: center; padding: 24px; }
+.admin-table__actions { display: flex; gap: 8px; white-space: nowrap; }
+
+@media (max-width: 768px) {
+  .admin__inner,
+  .admin-header__inner { padding-left: 20px; padding-right: 20px; }
+  .admin-form__grid { grid-template-columns: 1fr; }
+}

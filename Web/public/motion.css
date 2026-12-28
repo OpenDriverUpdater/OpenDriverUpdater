@@ -1,0 +1,113 @@
+/* motion.css — OpenDriverUpdater landing animations. Load AFTER style.css.
+ *
+ * "Before" states exist only while html.motion-pre / html.motion-ready are set by the
+ * head snippet + motion.js. Without JS, with reduced motion, or if motion.js fails,
+ * none of the hiding rules match and the page is fully visible.
+ */
+
+:root {
+  --m-accent-rgb: 56, 189, 248;           /* = --accent (#38bdf8) in style.css */
+  --m-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Hero headline (M1): style.css already fades it in with fadeInDown; motion.js replaces that with the line mask.
+   Pre-paint: keep it hidden and stop the old animation so there is no double entrance. */
+html.motion-pre .hero__title {
+  animation: none;
+  opacity: 0;
+}
+html.motion-ready .hero__title {
+  animation: none;
+}
+
+/* Title line masks (M1/M2). Padding + negative margin keep layout identical but stop descenders being clipped. */
+.m-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+.m-line__in {
+  display: block;
+}
+html.motion-ready .m-title:not(.m-done) .m-line__in {
+  transform: translateY(112%);
+}
+
+/* How it works (M4) — individual `scale` property so existing transforms stay untouched */
+.m-step .step__line {
+  transform-origin: top center;
+}
+html.motion-ready .m-step:not(.m-done) .step__number {
+  opacity: 0;
+  scale: 0.82;
+}
+html.motion-ready .m-step:not(.m-done) .step__line {
+  scale: 1 0;
+}
+
+/* Trust card (M5) */
+html.motion-ready .m-trust:not(.m-done) .trust-card__row,
+html.motion-ready .m-trust:not(.m-done) .trust-card__level {
+  opacity: 0;
+}
+
+/* Glide outline (M3) */
+.m-glide-host {
+  position: relative;
+}
+.m-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  border: 1px solid rgba(var(--m-accent-rgb), 0.5);
+  background: rgba(var(--m-accent-rgb), 0.05);
+  box-shadow: 0 14px 40px -14px rgba(var(--m-accent-rgb), 0.4);
+  transition:
+    transform 0.38s var(--m-ease-out),
+    width 0.38s var(--m-ease-out),
+    height 0.38s var(--m-ease-out),
+    opacity 0.2s linear;
+}
+.m-glide.is-on {
+  opacity: 1;
+}
+.m-glide--snap {
+  transition: opacity 0.2s linear;
+}
+
+@media (hover: none) {
+  .m-glide {
+    display: none;
+  }
+}
+
+/* Reduced motion: style.css has no handling for it, so cover the existing animations too. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .m-glide {
+    display: none;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .hero__badge,
+  .hero__title,
+  .hero__subtitle,
+  .hero__actions,
+  .hero__stats,
+  .hero__badge-dot {
+    animation: none;
+  }
+  .hero__terminal-line {
+    animation: none;
+    opacity: 1;
+  }
+}

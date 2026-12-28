@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy — OpenDriverUpdater</title>
+    <meta name="description" content="OpenDriverUpdater privacy policy: no telemetry, no analytics, no accounts. Your driver inventory stays on your device.">
+    <meta name="theme-color" content="#0a0e1a">
+    <link rel="icon" href="/img/odu_favicon.ico" type="image/x-icon">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"
+            rel="stylesheet">
+    </noscript>
+    <style>
+        .privacy {
+            padding: 140px 24px 96px;
+        }
+
+        .privacy__inner {
+            max-width: 860px;
+            margin: 0 auto;
+        }
+
+        .privacy__label {
+            display: inline-block;
+            padding: 6px 14px;
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            color: var(--green);
+            background: var(--green-glow);
+            margin-bottom: 20px;
+        }
+
+        .privacy h1 {
+            font-size: clamp(2rem, 5vw, 3rem);
+            font-weight: 900;
+            color: #fff;
+            margin-bottom: 16px;
+        }
+
+        .privacy p,
+        .privacy li {
+            color: var(--text-dim);
+            line-height: 1.8;
+            font-size: 1rem;
+        }
+
+        .privacy h2 {
+            color: #fff;
+            font-size: 1.35rem;
+            font-weight: 800;
+            margin: 40px 0 12px;
+        }
+
+        .privacy ul {
+            padding-left: 20px;
+            margin: 8px 0 0;
+        }
+
+        .privacy li {
+            margin-bottom: 8px;
+        }
+
+        .privacy strong {
+            color: #cbd5f5;
+        }
+
+        .privacy a {
+            color: var(--accent, #7dd3fc);
+            text-decoration: none;
+        }
+
+        .privacy__footer {
+            margin-top: 48px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+
+        .privacy__back {
+            display: inline-block;
+            margin-bottom: 32px;
+            color: var(--text-dim);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .privacy__back:hover {
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body>
+    <section class="privacy">
+        <div class="privacy__inner">
+            <a class="privacy__back" href="/">&larr; Back to OpenDriverUpdater</a>
+            <span class="privacy__label">Privacy</span>
+            <h1>We don't collect data.</h1>
+            <p><em>Last updated: 2026-11-06.</em> This page describes what OpenDriverUpdater does — and just as
+                importantly, does not do — on your computer.</p>
+
+            <h2>No telemetry, no analytics</h2>
+            <p>The OpenDriverUpdater application contains neither telemetry, analytics, advertisement, nor account or
+                login functionality. The application does not send anything about you or your system to any of the
+                developers.</p>
+
+            <h2>Which network requests does the application make?</h2>
+            <ul>
+                <li><strong>Microsoft Update Catalog:</strong> when you search for driver updates, the application
+                    sends your device's Hardware IDs to Microsoft Update Catalog over an HTTPS request to find official
+                    driver packages. The Hardware IDs are necessary to identify your devices (e.g., <code>PCI\VEN_8086…</code>).
+                    Nothing is sent to us.</li>
+                <li><strong>Driver package download:</strong> only the driver package you explicitly approve is
+                    downloaded from Microsoft's source.</li>
+                <li>Vendor integrations for Intel, AMD and NVIDIA are under development; when they become effective,
+                    this page will be updated.</li>
+                <li><strong>GitHub API (sürüm kontrolü):</strong> uygulama, en son sürüm bilgisi için
+                    <code>https://api.github.com/repos/OpenDriverUpdater/OpenDriverUpdater/releases/latest</code>
+                    adresine bir GET isteği gönderir. Bu istek yalnızca sürüm etiketi, sürüm notları ve indirme bağlantısı
+                    içerir; kişisel veri veya donanım kimliği gönderilmez.</li>
+            </ul>
+
+            <h2>Local data</h2>
+            <ul>
+                <li><strong>Settings:</strong> <code>%LocalAppData%\OpenDriverUpdater\settings.json</code> — your
+                    preferences, stored locally.</li>
+                <li><strong>Logs:</strong> <code>%LocalAppData%\OpenDriverUpdater\logs\odu-*.log</code> — a local log
+                    recording what the application did. It is not sent anywhere unless you send it yourself (for
+                    example, in a bug report).</li>
+                <li>We do not read, process, or upload these files in any way.</li>
+            </ul>
+
+            <h2>The website</h2>
+            <p>This website is a static page; it does not use cookies, tracking pixels, or analytics tools.</p>
+
+            <h2>Contact and license</h2>
+            <p>OpenDriverUpdater is MIT licensed. If you have questions, comments, or violations, open an issue at the
+                GitHub repository: <a href="https://github.com/OpenDriverUpdater/OpenDriverUpdater/issues"
+                    target="_blank" rel="noopener">github.com/OpenDriverUpdater/OpenDriverUpdater</a>.</p>
+
+            <div class="privacy__footer">
+                <p>&copy; 2026 OpenDriverUpdater Contributors — MIT License.</p>
+            </div>
+        </div>
+    </section>
+</body>
+
+</html>
+
+<script type="module">
+    import '../privacy.js';
+</script>
+
