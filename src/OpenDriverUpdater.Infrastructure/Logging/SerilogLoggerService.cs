@@ -44,23 +44,12 @@ public sealed class SerilogLoggerService : ILoggerService
 
     private static object? SanitizeArg(object? arg)
     {
-        if (arg is not string value)
+        if (arg is not string)
             return arg;
 
-        if (string.IsNullOrWhiteSpace(value))
-            return value;
-
-        var looksLikePath = value.Contains(Path.DirectorySeparatorChar)
-            || value.Contains(Path.AltDirectorySeparatorChar)
-            || value.StartsWith("\\")
-            || value.StartsWith("/")
-            || (value.Length > 1 && value[1] == ':' && char.IsLetter(value[0]));
-
-        if (!looksLikePath)
-            return value;
-
-        // Never retain even the basename: it may contain a user name or a
-        // sensitive package name, and CodeQL correctly treats it as cleartext.
-        return "[REDACTED_PATH]";
+        // String values may originate from signed binaries, paths, package
+        // metadata, or user-controlled input. Never pass the original value
+        // to Serilog; CodeQL correctly treats that as cleartext storage.
+        return "[REDACTED]";
     }
 }
