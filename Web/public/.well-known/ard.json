@@ -1,0 +1,15 @@
+{
+  "name": "OpenDriverUpdater",
+  "description": "Open-source Windows driver updater with official-source matching and user-controlled installation.",
+  "url": "https://odu.crty-dev.com/",
+  "links": [
+    {
+      "rel": "source",
+      "href": "https://github.com/OpenDriverUpdater/OpenDriverUpdater"
+    },
+    {
+      "rel": "privacy",
+      "href": "https://odu.crty-dev.com/privacy/"
+    }
+  ]
+}
