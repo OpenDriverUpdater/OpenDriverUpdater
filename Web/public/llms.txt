@@ -2,11 +2,11 @@
 
 > OpenDriverUpdater is a free, open-source Windows driver updater focused on official sources, transparent matching, and user-controlled installation.
 
-## Website
+## Links
 
-- Homepage: https://odu.crty-dev.com/
-- Privacy: https://odu.crty-dev.com/privacy/
-- Source code: https://github.com/OpenDriverUpdater/OpenDriverUpdater
+- [Homepage](https://odu.crty-dev.com/)
+- [Privacy policy](https://odu.crty-dev.com/privacy/)
+- [Source code](https://github.com/OpenDriverUpdater/OpenDriverUpdater)
 
 ## Product
 

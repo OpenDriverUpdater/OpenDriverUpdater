@@ -3,3 +3,4 @@ Allow: /
 Disallow: /admin/
 
 Sitemap: https://odu.crty-dev.com/sitemap-index.xml
+Agentmap: https://odu.crty-dev.com/.well-known/ard.json

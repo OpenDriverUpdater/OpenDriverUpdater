@@ -1,15 +1,39 @@
 {
-  "name": "OpenDriverUpdater",
-  "description": "Open-source Windows driver updater with official-source matching and user-controlled installation.",
-  "url": "https://odu.crty-dev.com/",
-  "links": [
+  "specVersion": "0.91",
+  "entries": [
     {
-      "rel": "source",
-      "href": "https://github.com/OpenDriverUpdater/OpenDriverUpdater"
+      "identifier": "https://odu.crty-dev.com/#website",
+      "displayName": "OpenDriverUpdater Website",
+      "type": "text/html",
+      "url": "https://odu.crty-dev.com/",
+      "description": "Open-source Windows driver updater product information and documentation.",
+      "version": "1.0.0",
+      "representativeQueries": [
+        "What is OpenDriverUpdater?",
+        "How does OpenDriverUpdater verify drivers?"
+      ]
     },
     {
-      "rel": "privacy",
-      "href": "https://odu.crty-dev.com/privacy/"
+      "identifier": "https://odu.crty-dev.com/#api",
+      "displayName": "OpenDriverUpdater Public API",
+      "type": "application/openapi+json",
+      "url": "https://odu.crty-dev.com/api/drivers",
+      "description": "Public endpoint for active driver metadata.",
+      "version": "1.0.0",
+      "representativeQueries": [
+        "Which drivers are available?"
+      ]
+    },
+    {
+      "identifier": "https://github.com/OpenDriverUpdater/OpenDriverUpdater",
+      "displayName": "OpenDriverUpdater Source Repository",
+      "type": "text/html",
+      "url": "https://github.com/OpenDriverUpdater/OpenDriverUpdater",
+      "description": "The public source repository for OpenDriverUpdater.",
+      "version": "main",
+      "representativeQueries": [
+        "Where is the OpenDriverUpdater source code?"
+      ]
     }
   ]
 }
