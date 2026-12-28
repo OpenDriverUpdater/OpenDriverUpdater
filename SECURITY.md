@@ -10,7 +10,7 @@ systems.
 | Version                     | Supported |
 | --------------------------- | --------- |
 | unreleased (`main`)         | Testing only — no security support |
-| `0.1.0-alpha.1` pre-release | Not signed; manual verification via `SHA256SUMS.txt` |
+| `2.0.4-alpha.1` pre-release | Not signed; manual verification via `SHA256SUMS.txt` |
 | anything else               | No |
 
 ## Reporting a Vulnerability

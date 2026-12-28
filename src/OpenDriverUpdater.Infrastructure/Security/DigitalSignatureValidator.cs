@@ -51,15 +51,13 @@ public sealed class DigitalSignatureValidator : ISignatureValidator
 
         if (!_isWindows)
         {
-            _logger.Warn(
-                "Authenticode verification is not supported on this platform; refusing to treat {Path} as verified",
-                filePath);
+            _logger.Warn("Authenticode verification is not supported on this platform; refusing verification");
             return false;
         }
 
         if (!File.Exists(filePath))
         {
-            _logger.Warn("File not found for signature check: {Path}", filePath);
+            _logger.Warn("File not found for signature check");
             return false;
         }
 
@@ -68,13 +66,12 @@ public sealed class DigitalSignatureValidator : ISignatureValidator
             var valid = WinTrustVerify(filePath, out var status);
             if (valid)
             {
-                _logger.Debug("Authenticode signature valid for {Path}", filePath);
+                _logger.Debug("Authenticode signature valid");
             }
             else
             {
                 _logger.Warn(
-                    "Authenticode signature invalid for {Path} (WinVerifyTrust status 0x{Status:X8})",
-                    filePath,
+                    "Authenticode signature invalid (WinVerifyTrust status 0x{Status:X8})",
                     status);
             }
 
@@ -82,7 +79,7 @@ public sealed class DigitalSignatureValidator : ISignatureValidator
         }
         catch (Exception ex)
         {
-            _logger.Error("Signature verification failed for {Path}", ex, filePath);
+            _logger.Error("Signature verification failed", ex);
             return false;
         }
     }

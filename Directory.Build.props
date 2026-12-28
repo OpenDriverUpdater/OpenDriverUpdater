@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
-	<VersionPrefix>2.0.3</VersionPrefix>
-	<VersionSuffix></VersionSuffix>
+	<VersionPrefix>2.0.4</VersionPrefix>
+	<VersionSuffix>alpha.1</VersionSuffix>
 	<Company>OpenDriverUpdater</Company>
 	<Product>OpenDriverUpdater</Product>
     <LangVersion>latest</LangVersion>

@@ -50,7 +50,7 @@ jobs:
           exit 0
         }
         if ([string]::IsNullOrEmpty($env:WIN_CERT_B64) -or [string]::IsNullOrEmpty($env:WIN_CERT_PASSWORD)) {
-          Write-Host "::warning::WIN_CERT_PFX_BASE64 veya WIN_CERT_PASSWORD secret yok. Release imzasız olacak (prerelease)."
+          Write-Host "::warning::WIN_CERT_PFX_BASE64 veya WIN_CERT_PASSWORD secret yok. Release imzasız olacak; bu bir prerelease olarak yayımlanacak."
           "signed=false" >> $env:GITHUB_OUTPUT
           exit 0
         }

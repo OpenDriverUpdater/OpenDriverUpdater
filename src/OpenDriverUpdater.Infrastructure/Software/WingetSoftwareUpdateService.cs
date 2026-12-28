@@ -346,15 +346,34 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
                 if (string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(iconValue)) continue;
 
                 var normalizedIcon = iconValue.Trim();
+                if (normalizedIcon.Length > 1 && normalizedIcon[0] == '"' && normalizedIcon[^1] == '"')
+                    normalizedIcon = normalizedIcon[1..^1];
                 var separator = normalizedIcon.IndexOf(',');
                 if (separator >= 0)
                     normalizedIcon = normalizedIcon[..separator].Trim();
 
-                icons[displayName.Trim()] = normalizedIcon;
+                // DisplayIcon normally points to an EXE and is not an image.
+                // Passing it to WinUI Image can terminate the page during decoding.
+                if (IsSupportedImagePath(normalizedIcon) && File.Exists(normalizedIcon))
+                    icons[displayName.Trim()] = normalizedIcon;
             }
         }
 
         return icons;
+    }
+
+    private static bool IsSupportedImagePath(string path)
+    {
+        var extension = Path.GetExtension(path);
+        return extension.Equals(".ico", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".gif", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".tif", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".tiff", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".webp", StringComparison.OrdinalIgnoreCase);
     }
 #endif
 }

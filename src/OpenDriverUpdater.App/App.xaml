@@ -14,7 +14,10 @@
             <converters:ResourceConverter x:Key="ResourceConverter" />
             <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
             <converters:BoolToVisibilityConverter x:Key="BoolToInvertedVisibilityConverter" IsInverted="True" />
+            <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter" />
+            <converters:StringToVisibilityConverter x:Key="InverseStringToVisibilityConverter" IsInverted="True" />
             <converters:DeviceClassToIconConverter x:Key="DeviceClassToIconConverter" />
+            <converters:VendorLogoConverter x:Key="VendorLogoConverter" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>
