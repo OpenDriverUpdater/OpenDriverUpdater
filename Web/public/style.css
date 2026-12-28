@@ -17,8 +17,15 @@
 .announcement-banner.is-visible { display: block; }
 .announcement-banner strong { color: #fff; }
 .announcement-banner p { margin: 4px 0 0; color: var(--text-dim, #a7b0c0); }
+.nav .announcement-banner {
+    margin: 0 auto 12px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+}
+.nav .announcement-banner p { margin-top: 2px; }
 
-main { padding-top: 86px; }
+main { padding-top: 118px; }
 
 *,
 *::before,
@@ -185,9 +192,13 @@ img {
     left: 0;
     right: 0;
     z-index: 1000;
-    padding: 16px 0;
+    padding: 12px 0 14px;
     transition: all 0.4s var(--ease);
     background: transparent;
+}
+
+.nav:not(.nav--scrolled) {
+    background: linear-gradient(180deg, rgba(6, 10, 20, .88), rgba(6, 10, 20, .45), transparent);
 }
 
 .nav--scrolled {
