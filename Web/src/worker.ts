@@ -243,10 +243,12 @@ app.get('/api/releases/latest', async (c) => {
   if (!entry) return c.json({ error: 'No release available' }, 404);
   const [, publishedAt, tag, title] = entry;
   const releaseBase = `https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases/download/${tag}`;
+  const checksumsResponse = await fetch(`${releaseBase}/SHA256SUMS.txt`);
+  const checksums = checksumsResponse.ok ? await checksumsResponse.text() : '';
 
   return c.json({
     tag_name: tag,
-    body: `${title} is available from the official OpenDriverUpdater release server.`,
+    body: `${title} is available from the official OpenDriverUpdater release server.${checksums ? `\n\nSHA256 checksums:\n${checksums}` : ''}`,
     html_url: `https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases/tag/${tag}`,
     published_at: publishedAt,
     assets: [
