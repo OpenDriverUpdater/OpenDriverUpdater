@@ -58,7 +58,11 @@ const announcementSchema = z.object({
 // ---------------------------------------------------------------------------
 const app = new Hono<{ Bindings: Env }>();
 
-app.use('*', secureHeaders());
+// API responses are created by Hono and can safely receive security headers.
+// Static Asset responses are supplied by Cloudflare with immutable Headers;
+// applying secureHeaders globally makes those requests throw when the
+// middleware tries to mutate the immutable response (notably ARD discovery).
+app.use('/api/*', secureHeaders());
 
 // Log structured request metadata
 app.use('*', async (c, next) => {
