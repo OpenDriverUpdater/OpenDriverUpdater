@@ -64,7 +64,9 @@ public partial class SettingsViewModel : ObservableObject
                 return;
             }
 
-            var asset = release.Assets.FirstOrDefault(a => a.Name.EndsWith("win-x64.exe", StringComparison.OrdinalIgnoreCase))
+            var asset = release.Assets.FirstOrDefault(a => a.Name.EndsWith("-win-x64-setup.exe", StringComparison.OrdinalIgnoreCase))
+                ?? release.Assets.FirstOrDefault(a => a.Name.EndsWith("-win-x64-portable.zip", StringComparison.OrdinalIgnoreCase))
+                ?? release.Assets.FirstOrDefault(a => a.Name.EndsWith("win-x64.exe", StringComparison.OrdinalIgnoreCase))
                 ?? release.Assets.FirstOrDefault(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 ?? release.Assets.FirstOrDefault(a => a.Name.Contains("Windows", StringComparison.OrdinalIgnoreCase) && a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
             LatestReleaseUrl = asset?.DownloadUrl;

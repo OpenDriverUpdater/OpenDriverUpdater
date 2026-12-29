@@ -251,16 +251,40 @@ app.get('/api/releases/latest', async (c) => {
   const checksumsResponse = await fetch(`${releaseBase}/SHA256SUMS.txt`);
   const checksums = checksumsResponse.ok ? await checksumsResponse.text() : '';
 
+  // Atom gives us the newest tag (including prereleases), while the GitHub
+  // release API gives us the actual assets. Do not invent an old .exe name:
+  // the Windows release is now distributed as setup.exe plus a portable ZIP.
+  const releaseResponse = await fetch(
+    `https://api.github.com/repos/OpenDriverUpdater/OpenDriverUpdater/releases/tags/${encodeURIComponent(tag)}`,
+    { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'OpenDriverUpdater-UpdateServer' } },
+  );
+  const releaseJson = releaseResponse.ok
+    ? await releaseResponse.json<{ assets?: Array<{ name: string; browser_download_url: string; size: number }> }>()
+    : null;
+  const apiAssets = (releaseJson?.assets ?? [])
+    .filter((asset) => asset.name.startsWith('OpenDriverUpdater-') || asset.name.startsWith('odu-') || asset.name === 'SHA256SUMS.txt')
+    .map((asset) => ({
+      name: asset.name,
+      browser_download_url: asset.browser_download_url,
+      size: asset.size,
+    }));
+  const checksumAssets = checksums
+    .split('\n')
+    .map((line) => line.trim().match(/^[a-fA-F0-9]{64}\s+(.+)$/))
+    .filter((match): match is RegExpMatchArray => match !== null)
+    .map((match) => ({
+      name: match[1],
+      browser_download_url: `${releaseBase}/${encodeURIComponent(match[1])}`,
+      size: 0,
+    }));
+  const assets = apiAssets.length > 0 ? apiAssets : checksumAssets;
+
   return c.json({
     tag_name: tag,
     body: `${title} is available from the official OpenDriverUpdater release server.${checksums ? `\n\nSHA256 checksums:\n${checksums}` : ''}`,
     html_url: `https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases/tag/${tag}`,
     published_at: publishedAt,
-    assets: [
-      { name: `OpenDriverUpdater-${tag}-win-x64.exe`, browser_download_url: `${releaseBase}/OpenDriverUpdater-${tag}-win-x64.exe`, size: 0 },
-      { name: `odu-${tag}-linux-x64.tar.gz`, browser_download_url: `${releaseBase}/odu-${tag}-linux-x64.tar.gz`, size: 0 },
-      { name: 'SHA256SUMS.txt', browser_download_url: `${releaseBase}/SHA256SUMS.txt`, size: 0 },
-    ],
+    assets,
   }, 200, {
     'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
     'Access-Control-Allow-Origin': '*',
