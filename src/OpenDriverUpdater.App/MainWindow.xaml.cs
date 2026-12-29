@@ -7,7 +7,7 @@ namespace OpenDriverUpdater.App;
 
 public sealed partial class MainWindow : Window
 {
-    private readonly UiSettings _uiSettings = UiSettings.Load();
+    private readonly UiSettings _uiSettings = App.UiSettings;
 
     // Pane-resize drag state
     private bool _isResizing;

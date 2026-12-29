@@ -12,6 +12,13 @@
 		<StackPanel Spacing="24" MaxWidth="600">
 			<TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
 
+			<!-- Seasonal appearance -->
+			<StackPanel Spacing="8">
+				<TextBlock Text="Appearance" Style="{StaticResource SubtitleTextBlockStyle}" />
+				<ComboBox Header="Theme" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme, Mode=TwoWay}" Width="260" />
+				<TextBlock Text="Choose Midnight, New Year, Autumn, Spring, or Summer colors." Opacity="0.6" TextWrapping="Wrap" />
+			</StackPanel>
+
 			<!-- Source Priorities -->
 			<StackPanel Spacing="8">
 				<TextBlock Text="Driver Source Priorities" Style="{StaticResource SubtitleTextBlockStyle}" />
@@ -25,6 +32,16 @@
 			<StackPanel Spacing="8">
 				<TextBlock Text="Cache" Style="{StaticResource SubtitleTextBlockStyle}" />
 				<Button Content="Clear Cache" Command="{Binding ClearCacheCommand}" />
+			</StackPanel>
+
+			<!-- OpenDriverUpdater updates -->
+			<StackPanel Spacing="8">
+				<TextBlock Text="OpenDriverUpdater Updates" Style="{StaticResource SubtitleTextBlockStyle}" />
+				<StackPanel Orientation="Horizontal" Spacing="12">
+					<Button Content="Check for updates" Command="{Binding CheckForAppUpdateCommand}" />
+					<Button Content="Download latest" Command="{Binding OpenLatestUpdateCommand}" />
+				</StackPanel>
+				<TextBlock Text="{Binding UpdateStatus}" Opacity="0.75" TextWrapping="Wrap" />
 			</StackPanel>
 
 			<!-- About -->

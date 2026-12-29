@@ -121,7 +121,7 @@
 
     // ── GitHub API: En son sürüm bilgisini çek ─────────
     const GITHUB_REPO = 'OpenDriverUpdater/OpenDriverUpdater';
-    const GITHUB_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+    const GITHUB_API = '/api/releases/latest';
 
     async function fetchLatestRelease() {
         try {

@@ -157,6 +157,8 @@ jobs:
           PRERELEASE_FLAG="--prerelease"
         fi
 
+        NOTE="$NOTE"$'\n\nSHA256 checksums:\n'"$(cat release/SHA256SUMS.txt)"
+
         # Job yeniden çalıştırılırsa hata vermesin: varsa güncelle, yoksa oluştur.
         if gh release view "$TAG" >/dev/null 2>&1; then
           gh release upload "$TAG" release/* --clobber

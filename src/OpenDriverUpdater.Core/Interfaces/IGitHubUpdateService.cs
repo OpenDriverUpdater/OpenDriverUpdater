@@ -10,4 +10,4 @@ public interface IGitHubUpdateService
 }
 
 public record ReleaseInfo(string Version, string Notes, IReadOnlyList<ReleaseAsset> Assets);
-public record ReleaseAsset(string Name, string DownloadUrl, long Size, string? ExpectedMd5 = null);
+public record ReleaseAsset(string Name, string DownloadUrl, long Size, string? ExpectedSha256 = null);

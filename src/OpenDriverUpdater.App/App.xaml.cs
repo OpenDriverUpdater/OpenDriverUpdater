@@ -1,4 +1,6 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI;
 using OpenDriverUpdater.Core.Interfaces;
 using OpenDriverUpdater.Core.Services;
 using OpenDriverUpdater.Infrastructure.Hardware;
@@ -25,7 +27,11 @@ public partial class App : Application
     public static IReadOnlyList<IDriverSource> DriverSources { get; private set; } = null!;
     public static IDiscordPresence DiscordPresence { get; private set; } = null!;
     public static ISoftwareUpdateService SoftwareUpdates { get; private set; } = null!;
+    public static IGitHubUpdateService AppUpdates { get; private set; } = null!;
     public static IRegistryHealthScanner RegistryScanner { get; private set; } = null!;
+    public static UiSettings UiSettings { get; } = UiSettings.Load();
+
+    public static readonly IReadOnlyList<string> Themes = ["Midnight", "New Year", "Autumn", "Spring", "Summer"];
 
     /// <summary>
     /// Discord Developer Portal Application ID / Client ID.
@@ -38,6 +44,7 @@ public partial class App : Application
     {
         Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY", AppContext.BaseDirectory);
         this.InitializeComponent();
+        ApplyTheme(UiSettings.Theme);
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -98,6 +105,7 @@ public partial class App : Application
         DownloadManager = new HttpDownloadManager(downloadClient, Logger);
         Installer = new OpenDriverUpdater.Infrastructure.Install.PnpUtilInstaller(Logger);
         SoftwareUpdates = new WingetSoftwareUpdateService(Logger);
+        AppUpdates = new GitHubUpdateService(httpClient, Logger);
         RegistryScanner = new OpenDriverUpdater.Infrastructure.Registry.WindowsRegistryHealthScanner(Logger);
 
         // Discord Rich Presence — varsayılan olarak etkin (otomatik başlar, kapanınca kapanır).
@@ -106,4 +114,34 @@ public partial class App : Application
             ?? DiscordApplicationId;
         DiscordPresence = new DiscordPresenceService(discordAppId, enabled: true);
     }
+
+    public static bool IsSupportedTheme(string? theme) => !string.IsNullOrWhiteSpace(theme) && Themes.Contains(theme);
+
+    public static void ApplyTheme(string? theme)
+    {
+        var palette = theme switch
+        {
+            "New Year" => new ThemePalette("#11213D", "#2E7DFF", "#74D7FF", "#1B315A", "#EAF6FF", "#6BE3B4", "#FFD166"),
+            "Autumn" => new ThemePalette("#281A16", "#C65D2E", "#F0A35B", "#4A2A1D", "#FFE6D1", "#87C98A", "#F4C95D"),
+            "Spring" => new ThemePalette("#10231D", "#2EA66F", "#79D9A4", "#174133", "#E6FFF0", "#8FE388", "#F4D35E"),
+            "Summer" => new ThemePalette("#0A2028", "#159AAB", "#56D9C4", "#104653", "#E3FFFF", "#81E6A8", "#FFD166"),
+            _ => new ThemePalette("#0863D5", "#2C8BCD", "#0D1625", "#0A376C", "#B6D7F0", "#81BA6C", "#35B2CD")
+        };
+
+        SetBrushColor("PrimaryBrush", palette.Primary);
+        SetBrushColor("AccentBrush", palette.Accent);
+        SetBrushColor("SurfaceBrush", palette.Surface);
+        SetBrushColor("SurfaceAltBrush", palette.SurfaceAlt);
+        SetBrushColor("TextBrush", palette.Text);
+        SetBrushColor("SuccessBrush", palette.Success);
+        SetBrushColor("WarningBrush", palette.Warning);
+    }
+
+    private static void SetBrushColor(string key, string hex)
+    {
+        if (Current.Resources[key] is SolidColorBrush brush)
+            brush.Color = Microsoft.UI.ColorHelper.FromArgb(255, Convert.ToByte(hex[1..3], 16), Convert.ToByte(hex[3..5], 16), Convert.ToByte(hex[5..7], 16));
+    }
+
+    private sealed record ThemePalette(string Primary, string Accent, string Surface, string SurfaceAlt, string Text, string Success, string Warning);
 }

@@ -15,6 +15,7 @@ public sealed class UiSettings
 
     public int Version { get; set; } = 1;
     public double NavPaneLength { get; set; } = DefaultPaneLength;
+    public string Theme { get; set; } = "Midnight";
 
     private static readonly string FilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -33,6 +34,7 @@ public sealed class UiSettings
                 if (loaded is not null)
                 {
                     loaded.NavPaneLength = ClampPaneLength(loaded.NavPaneLength);
+                    loaded.Theme = App.IsSupportedTheme(loaded.Theme) ? loaded.Theme : "Midnight";
                     return loaded;
                 }
             }

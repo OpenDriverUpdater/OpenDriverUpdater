@@ -225,6 +225,44 @@ async function authorizeAdmin(c: {
 // Public API
 // ---------------------------------------------------------------------------
 
+// GET /api/releases/latest — stable update-server response for the desktop app
+app.get('/api/releases/latest', async (c) => {
+  if (!rateLimit(clientIp(c), PUBLIC_LIMIT)) {
+    return c.json({ error: 'Rate limit exceeded' }, 429);
+  }
+
+  const response = await fetch('https://api.github.com/repos/OpenDriverUpdater/OpenDriverUpdater/releases/latest', {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'OpenDriverUpdater-UpdateServer',
+    },
+  });
+  if (!response.ok) return c.json({ error: 'Release provider unavailable' }, 502);
+
+  const release = await response.json() as {
+    tag_name?: string;
+    body?: string;
+    html_url?: string;
+    published_at?: string;
+    assets?: Array<{ name?: string; browser_download_url?: string; size?: number }>;
+  };
+
+  return c.json({
+    tag_name: release.tag_name ?? 'unknown',
+    body: release.body ?? '',
+    html_url: release.html_url ?? 'https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases/latest',
+    published_at: release.published_at ?? null,
+    assets: (release.assets ?? []).map((asset) => ({
+      name: asset.name ?? '',
+      browser_download_url: asset.browser_download_url ?? '',
+      size: asset.size ?? 0,
+    })),
+  }, 200, {
+    'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+    'Access-Control-Allow-Origin': '*',
+  });
+});
+
 // GET /api/drivers — list active drivers (CDN-cached)
 app.get('/api/drivers', async (c) => {
   if (!rateLimit(clientIp(c), PUBLIC_LIMIT)) {

@@ -9,7 +9,10 @@ public sealed class GitHubUpdateService : IGitHubUpdateService
 {
     private readonly HttpClient _httpClient;
     private readonly ILoggerService _logger;
-    private const string RepoApiUrl = "https://api.github.com/repos/rossgalb/OpenDriverUpdater/releases/latest";
+    // The Worker endpoint is our update server. It normalizes GitHub release data
+    // and gives the desktop app one stable URL even if the hosting layout changes.
+    private const string UpdateServerUrl = "https://odu.crty-dev.com/api/releases/latest";
+    private const string GitHubApiUrl = "https://api.github.com/repos/OpenDriverUpdater/OpenDriverUpdater/releases/latest";
 
     public GitHubUpdateService(HttpClient httpClient, ILoggerService logger)
     {
@@ -28,7 +31,13 @@ public sealed class GitHubUpdateService : IGitHubUpdateService
         try
         {
             _logger.Info("Checking for updates from GitHub...");
-            var response = await _httpClient.GetAsync(RepoApiUrl, ct);
+            var response = await _httpClient.GetAsync(UpdateServerUrl, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.Warn("Update server returned {Status}; falling back to GitHub", response.StatusCode);
+                response.Dispose();
+                response = await _httpClient.GetAsync(GitHubApiUrl, ct);
+            }
             response.EnsureSuccessStatusCode();
 
             using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
@@ -44,11 +53,9 @@ public sealed class GitHubUpdateService : IGitHubUpdateService
                 var url = assetNode.GetProperty("browser_download_url").GetString() ?? "";
                 var size = assetNode.GetProperty("size").GetInt64();
                 
-                // MD5 usually placed in body or separate .md5 file. 
-                // For this implementation, we look for "MD5: [hash]" in the release notes if not found elsewhere.
-                var expectedMd5 = ExtractMd5FromNotes(notes, name);
+                var expectedSha256 = ExtractSha256FromNotes(notes, name);
 
-                assets.Add(new ReleaseAsset(name, url, size, expectedMd5));
+                assets.Add(new ReleaseAsset(name, url, size, expectedSha256));
             }
 
             return new ReleaseInfo(version, notes, assets);
@@ -86,22 +93,22 @@ public sealed class GitHubUpdateService : IGitHubUpdateService
 
             destination.Close();
 
-            // Verify MD5
-            if (!string.IsNullOrEmpty(asset.ExpectedMd5))
+            // Verify SHA-256 when the release notes provide a checksum.
+            if (!string.IsNullOrEmpty(asset.ExpectedSha256))
             {
-                _logger.Info("Verifying MD5 integrity...");
-                var actualMd5 = await CalculateMd5Async(destinationPath, ct);
-                if (!string.Equals(actualMd5, asset.ExpectedMd5, StringComparison.OrdinalIgnoreCase))
+                _logger.Info("Verifying SHA-256 integrity...");
+                var actualSha256 = await CalculateSha256Async(destinationPath, ct);
+                if (!string.Equals(actualSha256, asset.ExpectedSha256, StringComparison.OrdinalIgnoreCase))
                 {
-                    _logger.Error($"MD5 verification failed for {asset.Name}. Expected: {asset.ExpectedMd5}, Actual: {actualMd5}");
+                    _logger.Error("SHA-256 verification failed for {Name}. Expected: {Expected}, Actual: {Actual}", null, asset.Name, asset.ExpectedSha256, actualSha256);
                     File.Delete(destinationPath);
                     return false;
                 }
-                _logger.Info("MD5 verification successful.");
+                _logger.Info("SHA-256 verification successful.");
             }
             else
             {
-                _logger.Warn("No MD5 hash provided for verification. Proceeding with caution.");
+                _logger.Warn("No SHA-256 hash provided for verification. Proceeding with caution.");
             }
 
             return true;
@@ -113,27 +120,26 @@ public sealed class GitHubUpdateService : IGitHubUpdateService
         }
     }
 
-    private static string? ExtractMd5FromNotes(string notes, string assetName)
+    private static string? ExtractSha256FromNotes(string notes, string assetName)
     {
-        // Simple regex or string search for MD5 in release notes
-        // Format example: OpenDriverUpdater.exe MD5: 123456...
+        // Supports the workflow's SHA256SUMS.txt-style lines in release notes.
         var lines = notes.Split('\n');
         foreach (var line in lines)
         {
-            if (line.Contains(assetName, StringComparison.OrdinalIgnoreCase) && line.Contains("MD5:", StringComparison.OrdinalIgnoreCase))
+            if (line.Contains(assetName, StringComparison.OrdinalIgnoreCase))
             {
-                var parts = line.Split("MD5:", StringSplitOptions.TrimEntries);
-                if (parts.Length > 1) return parts[1].Split(' ')[0].Trim();
+                var match = System.Text.RegularExpressions.Regex.Match(line, @"\b[a-fA-F0-9]{64}\b");
+                if (match.Success) return match.Value;
             }
         }
         return null;
     }
 
-    private static async Task<string> CalculateMd5Async(string filePath, CancellationToken ct)
+    private static async Task<string> CalculateSha256Async(string filePath, CancellationToken ct)
     {
-        using var md5 = MD5.Create();
+        using var sha256 = SHA256.Create();
         using var stream = File.OpenRead(filePath);
-        var hash = await md5.ComputeHashAsync(stream, ct);
+        var hash = await sha256.ComputeHashAsync(stream, ct);
         return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
     }
 }
