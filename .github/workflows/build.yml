@@ -44,6 +44,20 @@ jobs:
         # a single-file bundle. The bundle can fail before showing a window on
         # some Windows installations (STATUS_STOWED_EXCEPTION 0xC000027B).
         dotnet publish src/OpenDriverUpdater.App/OpenDriverUpdater.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o ./publish/win-app
+    - name: Verify icons and publish output
+      shell: pwsh
+      run: ./scripts/verify-icons.ps1 -PublishDir ./publish/win-app
+    - name: Smoke test (app must stay open)
+      shell: pwsh
+      timeout-minutes: 3
+      run: |
+        $exe = (Resolve-Path ./publish/win-app/OpenDriverUpdater.exe).Path
+        $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+        Start-Sleep -Seconds 20
+        if ($process.HasExited) {
+          throw "App closed on startup, exit code $($process.ExitCode)"
+        }
+        Stop-Process -Id $process.Id -Force
     - name: Sign Windows executable (optional, tag builds only)
       id: sign
       shell: pwsh
