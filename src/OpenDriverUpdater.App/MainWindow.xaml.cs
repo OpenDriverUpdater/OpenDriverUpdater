@@ -26,7 +26,9 @@ public sealed partial class MainWindow : Window
         var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hWnd);
         var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
-        appWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "odu_favicon.ico"));
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "odu_favicon.ico");
+        if (File.Exists(iconPath))
+            appWindow.SetIcon(iconPath);
 
         // Restore the saved navigation pane width
         SetPaneLength(_uiSettings.NavPaneLength);
