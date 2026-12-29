@@ -231,32 +231,29 @@ app.get('/api/releases/latest', async (c) => {
     return c.json({ error: 'Rate limit exceeded' }, 429);
   }
 
-  const response = await fetch('https://api.github.com/repos/OpenDriverUpdater/OpenDriverUpdater/releases/latest', {
-    headers: {
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'OpenDriverUpdater-UpdateServer',
-    },
+  // Use GitHub's public Atom feed instead of the API: it includes prereleases
+  // and avoids sharing the API quota of every visitor to the landing page.
+  const response = await fetch('https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases.atom', {
+    headers: { Accept: 'application/atom+xml' },
   });
   if (!response.ok) return c.json({ error: 'Release provider unavailable' }, 502);
 
-  const release = await response.json() as {
-    tag_name?: string;
-    body?: string;
-    html_url?: string;
-    published_at?: string;
-    assets?: Array<{ name?: string; browser_download_url?: string; size?: number }>;
-  };
+  const feed = await response.text();
+  const entry = feed.match(/<entry>[\s\S]*?<updated>([^<]+)<\/updated>[\s\S]*?<link[^>]+href="https:\/\/github\.com\/OpenDriverUpdater\/OpenDriverUpdater\/releases\/tag\/([^"]+)"[\s\S]*?<title>([^<]+)<\/title>[\s\S]*?<\/entry>/i);
+  if (!entry) return c.json({ error: 'No release available' }, 404);
+  const [, publishedAt, tag, title] = entry;
+  const releaseBase = `https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases/download/${tag}`;
 
   return c.json({
-    tag_name: release.tag_name ?? 'unknown',
-    body: release.body ?? '',
-    html_url: release.html_url ?? 'https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases/latest',
-    published_at: release.published_at ?? null,
-    assets: (release.assets ?? []).map((asset) => ({
-      name: asset.name ?? '',
-      browser_download_url: asset.browser_download_url ?? '',
-      size: asset.size ?? 0,
-    })),
+    tag_name: tag,
+    body: `${title} is available from the official OpenDriverUpdater release server.`,
+    html_url: `https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases/tag/${tag}`,
+    published_at: publishedAt,
+    assets: [
+      { name: `OpenDriverUpdater-${tag}-win-x64.exe`, browser_download_url: `${releaseBase}/OpenDriverUpdater-${tag}-win-x64.exe`, size: 0 },
+      { name: `odu-${tag}-linux-x64.tar.gz`, browser_download_url: `${releaseBase}/odu-${tag}-linux-x64.tar.gz`, size: 0 },
+      { name: 'SHA256SUMS.txt', browser_download_url: `${releaseBase}/SHA256SUMS.txt`, size: 0 },
+    ],
   }, 200, {
     'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
     'Access-Control-Allow-Origin': '*',
