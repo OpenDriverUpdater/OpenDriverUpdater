@@ -35,6 +35,8 @@ public partial class App : Application
     // IsSupportedTheme during application startup.
     public static readonly IReadOnlyList<string> Themes = ["Midnight", "Snow", "New Year", "Autumn", "Spring", "Summer"];
     public static UiSettings UiSettings { get; private set; } = null!;
+    public static string? SiteAnnouncementTitle { get; private set; }
+    public static string? SiteAnnouncementBody { get; private set; }
 
     /// <summary>
     /// Discord Developer Portal Application ID / Client ID.
@@ -54,7 +56,7 @@ public partial class App : Application
         InitializeServices();
         UiSettings = OpenDriverUpdater.App.UiSettings.Load();
         ApplyTheme(UiSettings.Theme);
-        await SyncThemeFromSiteAsync();
+        await SyncSiteStateAsync();
 
         _window = new MainWindow();
         _window.Closed += OnMainWindowClosed;
@@ -120,27 +122,49 @@ public partial class App : Application
         DiscordPresence = new DiscordPresenceService(discordAppId, enabled: true);
     }
 
-    private static async Task SyncThemeFromSiteAsync()
+    public static async Task SyncSiteStateAsync()
     {
         try
         {
             using var response = await ThemeClient.GetAsync("https://odu.crty-dev.com/api/site-settings");
-            if (!response.IsSuccessStatusCode) return;
-            using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
-            var theme = document.RootElement.GetProperty("theme").GetString();
-            if (!IsSupportedTheme(theme) || string.Equals(theme, UiSettings.Theme, StringComparison.Ordinal)) return;
+            if (response.IsSuccessStatusCode)
+            {
+                using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+                var theme = CanonicalTheme(document.RootElement.TryGetProperty("theme", out var themeElement)
+                    ? themeElement.GetString()
+                    : null);
+                if (theme is not null && !string.Equals(theme, UiSettings.Theme, StringComparison.Ordinal))
+                {
+                    UiSettings.Theme = theme;
+                    UiSettings.Save();
+                    ApplyTheme(theme);
+                }
+            }
 
-            UiSettings.Theme = theme!;
-            UiSettings.Save();
-            ApplyTheme(theme);
+            using var announcementResponse = await ThemeClient.GetAsync("https://odu.crty-dev.com/api/announcements");
+            if (announcementResponse.IsSuccessStatusCode)
+            {
+                using var announcementDocument = JsonDocument.Parse(await announcementResponse.Content.ReadAsStringAsync());
+                var announcements = announcementDocument.RootElement.TryGetProperty("announcements", out var list)
+                    ? list : default;
+                var first = announcements.ValueKind == JsonValueKind.Array && announcements.GetArrayLength() > 0
+                    ? announcements[0] : default;
+                SiteAnnouncementTitle = first.ValueKind == JsonValueKind.Object && first.TryGetProperty("title", out var title)
+                    ? title.GetString() : null;
+                SiteAnnouncementBody = first.ValueKind == JsonValueKind.Object && first.TryGetProperty("body", out var body)
+                    ? body.GetString() : null;
+            }
         }
         catch (Exception ex)
         {
-            Logger?.Debug("Could not sync site theme: {Error}", ex.Message);
+            Logger?.Debug("Could not sync site appearance: {Error}", ex.Message);
         }
     }
 
-    public static bool IsSupportedTheme(string? theme) => !string.IsNullOrWhiteSpace(theme) && Themes.Contains(theme);
+    private static string? CanonicalTheme(string? theme) =>
+        Themes.FirstOrDefault(t => string.Equals(t, theme, StringComparison.OrdinalIgnoreCase));
+
+    public static bool IsSupportedTheme(string? theme) => CanonicalTheme(theme) is not null;
 
     public static void ApplyTheme(string? theme)
     {

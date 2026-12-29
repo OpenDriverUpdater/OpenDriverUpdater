@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Dispatching;
 using OpenDriverUpdater.App.Views;
 
 namespace OpenDriverUpdater.App;
@@ -13,14 +14,16 @@ public sealed partial class MainWindow : Window
     private bool _isResizing;
     private double _dragStartX;
     private double _dragStartLength;
+    private readonly List<Snowflake> _snowflakes = [];
+    private readonly Random _random = new();
+    private DispatcherQueueTimer? _snowTimer;
+    private DispatcherQueueTimer? _siteTimer;
 
     public MainWindow()
     {
         this.InitializeComponent();
         Title = $"{AppInfo.DisplayName} {AppInfo.VersionLabel}";
-        SnowDecor.Visibility = App.UiSettings.Theme == "Snow"
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        ApplySiteVisuals();
 
         // Set Window Icon
         var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
@@ -38,6 +41,74 @@ public sealed partial class MainWindow : Window
         NavView.SelectedItem = DevicesNavItem;
         if (ContentFrame.Content is null)
             ContentFrame.Navigate(typeof(DevicesPage));
+
+        var queue = DispatcherQueue.GetForCurrentThread();
+        _snowTimer = queue.CreateTimer();
+        _snowTimer.Interval = TimeSpan.FromMilliseconds(45);
+        _snowTimer.Tick += (_, _) => MoveSnowflakes();
+        _snowTimer.Start();
+
+        _siteTimer = queue.CreateTimer();
+        _siteTimer.Interval = TimeSpan.FromSeconds(60);
+        _siteTimer.Tick += async (_, _) =>
+        {
+            await App.SyncSiteStateAsync();
+            ApplySiteVisuals();
+        };
+        _siteTimer.Start();
+    }
+
+    public void ApplySiteVisuals()
+    {
+        var hasAnnouncement = !string.IsNullOrWhiteSpace(App.SiteAnnouncementTitle)
+            || !string.IsNullOrWhiteSpace(App.SiteAnnouncementBody);
+        AnnouncementTitle.Text = App.SiteAnnouncementTitle ?? string.Empty;
+        AnnouncementBody.Text = App.SiteAnnouncementBody ?? string.Empty;
+        AnnouncementBanner.Visibility = hasAnnouncement ? Visibility.Visible : Visibility.Collapsed;
+
+        var snowEnabled = string.Equals(App.UiSettings.Theme, "Snow", StringComparison.OrdinalIgnoreCase);
+        SnowCanvas.Visibility = snowEnabled ? Visibility.Visible : Visibility.Collapsed;
+        if (snowEnabled && _snowflakes.Count == 0)
+            CreateSnowflakes();
+    }
+
+    private void CreateSnowflakes()
+    {
+        for (var i = 0; i < 24; i++)
+        {
+            var flake = new TextBlock
+            {
+                Text = i % 3 == 0 ? "❄" : "·",
+                FontSize = 10 + _random.Next(12),
+                Opacity = 0.25 + (_random.NextDouble() * 0.55),
+                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextBrush"]
+            };
+            var item = new Snowflake(flake, -_random.Next(20, 500), 0.6 + _random.NextDouble() * 1.6);
+            _snowflakes.Add(item);
+            SnowCanvas.Children.Add(flake);
+            Canvas.SetLeft(flake, _random.Next(220, 1400));
+            Canvas.SetTop(flake, item.Y);
+        }
+    }
+
+    private void MoveSnowflakes()
+    {
+        if (SnowCanvas.Visibility != Visibility.Visible) return;
+        var height = Math.Max(700, RootGrid.ActualHeight);
+        foreach (var flake in _snowflakes)
+        {
+            flake.Y += flake.Speed;
+            if (flake.Y > height + 20)
+                flake.Y = -20;
+            Canvas.SetTop(flake.Element, flake.Y);
+        }
+    }
+
+    private sealed class Snowflake(TextBlock element, double y, double speed)
+    {
+        public TextBlock Element { get; } = element;
+        public double Y { get; set; } = y;
+        public double Speed { get; } = speed;
     }
 
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)

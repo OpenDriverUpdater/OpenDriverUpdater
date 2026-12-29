@@ -7,15 +7,6 @@
     Title="OpenDriverUpdater">
 
     <Grid x:Name="RootGrid" Background="{StaticResource SurfaceBrush}" RequestedTheme="Dark">
-        <TextBlock x:Name="SnowDecor"
-                   Text="❄   ❅   ❆   ❄   ❅"
-                   Foreground="{StaticResource TextBrush}"
-                   FontSize="20"
-                   Opacity="0.55"
-                   HorizontalAlignment="Right"
-                   VerticalAlignment="Top"
-                   Margin="0,16,28,0"
-                   IsHitTestVisible="False" />
         <muxc:NavigationView
             x:Name="NavView"
             IsBackButtonVisible="Collapsed"
@@ -43,6 +34,26 @@
             <Frame x:Name="ContentFrame" Background="{StaticResource SurfaceBrush}" />
 
         </muxc:NavigationView>
+
+        <Border x:Name="AnnouncementBanner"
+                Background="{StaticResource SurfaceAltBrush}"
+                BorderBrush="{StaticResource AccentBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="14,8"
+                Margin="220,12,24,0"
+                VerticalAlignment="Top"
+                Visibility="Collapsed"
+                IsHitTestVisible="False">
+            <StackPanel>
+                <TextBlock x:Name="AnnouncementTitle" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                <TextBlock x:Name="AnnouncementBody" TextWrapping="Wrap" MaxWidth="900" Foreground="{StaticResource TextBrush}" Opacity="0.85" />
+            </StackPanel>
+        </Border>
+
+        <Canvas x:Name="SnowCanvas"
+                IsHitTestVisible="False"
+                Visibility="Collapsed" />
 
         <!-- Drag handle on the right edge of the open pane; resizes NavView.OpenPaneLength. -->
         <controls:PaneResizeGrip
