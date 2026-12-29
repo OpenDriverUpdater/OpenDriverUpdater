@@ -161,14 +161,23 @@ jobs:
 
         # Job yeniden çalıştırılırsa hata vermesin: varsa güncelle, yoksa oluştur.
         if gh release view "$TAG" >/dev/null 2>&1; then
-          gh release upload "$TAG" release/* --clobber
+          gh release upload "$TAG" \
+            "release/OpenDriverUpdater-${TAG}-win-x64.exe" \
+            "release/odu-${TAG}-linux-x64.tar.gz" \
+            "release/SHA256SUMS.txt" \
+            --repo "$GH_REPO" --clobber
         else
           # Create the release first, then upload assets explicitly. This keeps
           # the binary upload visible even when generated notes contain globs.
           gh release create "$TAG" \
+            --repo "$GH_REPO" \
             --title "$TAG" \
             --generate-notes \
             --notes "$NOTE" \
             $PRERELEASE_FLAG
-          gh release upload "$TAG" release/* --clobber
+          gh release upload "$TAG" \
+            "release/OpenDriverUpdater-${TAG}-win-x64.exe" \
+            "release/odu-${TAG}-linux-x64.tar.gz" \
+            "release/SHA256SUMS.txt" \
+            --repo "$GH_REPO" --clobber
         fi
