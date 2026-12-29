@@ -81,7 +81,8 @@ public sealed partial class MainWindow : Window
                 Text = i % 3 == 0 ? "❄" : "·",
                 FontSize = 10 + _random.Next(12),
                 Opacity = 0.25 + (_random.NextDouble() * 0.55),
-                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextBrush"]
+                Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(
+                    Microsoft.UI.ColorHelper.FromArgb(255, 255, 255, 255))
             };
             var item = new Snowflake(flake, -_random.Next(20, 500), 0.6 + _random.NextDouble() * 1.6);
             _snowflakes.Add(item);

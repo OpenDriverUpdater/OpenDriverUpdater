@@ -7,8 +7,13 @@
     Title="OpenDriverUpdater">
 
     <Grid x:Name="RootGrid" Background="{StaticResource SurfaceBrush}" RequestedTheme="Dark">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
         <muxc:NavigationView
             x:Name="NavView"
+            Grid.Row="1"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="True"
             PaneDisplayMode="Left"
@@ -35,14 +40,21 @@
 
         </muxc:NavigationView>
 
+        <Canvas x:Name="SnowCanvas"
+                Grid.RowSpan="2"
+                IsHitTestVisible="False"
+                Visibility="Collapsed" />
+
         <Border x:Name="AnnouncementBanner"
+                Grid.Row="0"
                 Background="{StaticResource SurfaceAltBrush}"
                 BorderBrush="{StaticResource AccentBrush}"
                 BorderThickness="1"
                 CornerRadius="8"
                 Padding="14,8"
-                Margin="220,12,24,0"
-                VerticalAlignment="Top"
+                Margin="12,8,12,8"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
                 Visibility="Collapsed"
                 IsHitTestVisible="False">
             <StackPanel>
@@ -51,13 +63,10 @@
             </StackPanel>
         </Border>
 
-        <Canvas x:Name="SnowCanvas"
-                IsHitTestVisible="False"
-                Visibility="Collapsed" />
-
         <!-- Drag handle on the right edge of the open pane; resizes NavView.OpenPaneLength. -->
         <controls:PaneResizeGrip
             x:Name="PaneGrip"
+            Grid.Row="1"
             Width="8"
             HorizontalAlignment="Left"
             VerticalAlignment="Stretch"
