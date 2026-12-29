@@ -40,7 +40,10 @@ jobs:
       run: dotnet test OpenDriverUpdater.sln -c Release --no-build --verbosity normal
     - name: Publish App (Windows)
       run: |
-        dotnet publish src/OpenDriverUpdater.App/OpenDriverUpdater.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -o ./publish/win-app
+        # WinUI 3 is more reliable as a self-contained portable folder than as
+        # a single-file bundle. The bundle can fail before showing a window on
+        # some Windows installations (STATUS_STOWED_EXCEPTION 0xC000027B).
+        dotnet publish src/OpenDriverUpdater.App/OpenDriverUpdater.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o ./publish/win-app
     - name: Sign Windows executable (optional, tag builds only)
       id: sign
       shell: pwsh
@@ -134,7 +137,9 @@ jobs:
         set -euo pipefail
         mkdir -p release
 
-        cp dist/OpenDriverUpdater-Windows/OpenDriverUpdater.exe "release/OpenDriverUpdater-${TAG}-win-x64.exe"
+        # Keep every WinUI/native/content file together. Users extract this
+        # archive and launch OpenDriverUpdater.exe from the extracted folder.
+        (cd dist/OpenDriverUpdater-Windows && zip -qr "../../release/OpenDriverUpdater-${TAG}-win-x64-portable.zip" .)
 
         # upload-artifact çalıştırma iznini (+x) kaybeder; tar.gz içinde geri verilir.
         chmod +x dist/OpenDriverUpdater-Linux/odu
@@ -161,8 +166,8 @@ jobs:
 
         # Job yeniden çalıştırılırsa hata vermesin: varsa güncelle, yoksa oluştur.
         if gh release view "$TAG" >/dev/null 2>&1; then
-          gh release upload "$TAG" \
-            "release/OpenDriverUpdater-${TAG}-win-x64.exe" \
+        gh release upload "$TAG" \
+            "release/OpenDriverUpdater-${TAG}-win-x64-portable.zip" \
             "release/odu-${TAG}-linux-x64.tar.gz" \
             "release/SHA256SUMS.txt" \
             --repo "$GH_REPO" --clobber
@@ -176,7 +181,7 @@ jobs:
             --notes "$NOTE" \
             $PRERELEASE_FLAG
           gh release upload "$TAG" \
-            "release/OpenDriverUpdater-${TAG}-win-x64.exe" \
+            "release/OpenDriverUpdater-${TAG}-win-x64-portable.zip" \
             "release/odu-${TAG}-linux-x64.tar.gz" \
             "release/SHA256SUMS.txt" \
             --repo "$GH_REPO" --clobber
