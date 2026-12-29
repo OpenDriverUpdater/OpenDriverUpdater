@@ -172,6 +172,31 @@
         }
     }
 
+    async function fetchRepositoryPulse() {
+        try {
+            const response = await fetch('https://api.github.com/repos/OpenDriverUpdater/OpenDriverUpdater', {
+                headers: { Accept: 'application/vnd.github+json' },
+                cache: 'no-store',
+            });
+            if (!response.ok) return;
+            const repo = await response.json();
+            const set = (id, value) => {
+                const element = document.getElementById(id);
+                if (element && value !== undefined && value !== null) element.textContent = value;
+            };
+            set('repo-stars', Number(repo.stargazers_count || 0).toLocaleString('en-US'));
+            set('repo-forks', Number(repo.forks_count || 0).toLocaleString('en-US'));
+            set('repo-issues', Number(repo.open_issues_count || 0).toLocaleString('en-US'));
+            set('repo-license', repo.license?.spdx_id || 'MIT');
+            set('repo-language', repo.language || 'Open Source');
+            if (repo.pushed_at) {
+                set('repo-updated', `Updated ${new Date(repo.pushed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`);
+            }
+        } catch (err) {
+            console.warn('GitHub repository bilgisi alınamadı:', err);
+        }
+    }
+
     // ── Init ──────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', () => {
         addStagger();
@@ -179,5 +204,6 @@
         animateCounter();
         fetchLatestRelease();
         fetchAnnouncements();
+        fetchRepositoryPulse();
     });
 })();
