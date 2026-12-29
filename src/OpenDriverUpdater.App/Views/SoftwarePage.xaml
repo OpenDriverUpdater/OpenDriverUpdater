@@ -69,7 +69,7 @@
                                         VerticalAlignment="Center">
                                     <Grid>
                                         <Image Source="{Binding App.LogoPath}"
-                                               Stretch="UniformToFill"
+                                               Width="24" Height="24" Stretch="Uniform"
                                                Visibility="{Binding App.LogoPath, Converter={StaticResource StringToVisibilityConverter}}"/>
                                         <FontIcon Glyph="&#xE7B8;"
                                                   FontFamily="{StaticResource SymbolThemeFontFamily}"

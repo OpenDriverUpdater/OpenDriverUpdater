@@ -8,10 +8,10 @@
     <WindowsSdkPackageVersion>10.0.19041.41</WindowsSdkPackageVersion>
     <UseWinUI>true</UseWinUI>
     <AssemblyName>OpenDriverUpdater</AssemblyName>
-    <Version>2.1.12</Version>
-    <AssemblyVersion>2.1.12.0</AssemblyVersion>
-    <FileVersion>2.1.12.0</FileVersion>
-    <InformationalVersion>2.1.12</InformationalVersion>
+    <Version>2.1.13</Version>
+    <AssemblyVersion>2.1.13.0</AssemblyVersion>
+    <FileVersion>2.1.13.0</FileVersion>
+    <InformationalVersion>2.1.13</InformationalVersion>
     <Description>WinUI 3 desktop application for OpenDriverUpdater.</Description>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifier Condition="'$(Platform)' == 'x64'">win-x64</RuntimeIdentifier>

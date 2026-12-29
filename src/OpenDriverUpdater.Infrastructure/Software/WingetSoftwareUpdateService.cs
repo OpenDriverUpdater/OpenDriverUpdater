@@ -345,21 +345,57 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
                 var iconValue = sub.GetValue("DisplayIcon") as string;
                 if (string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(iconValue)) continue;
 
-                var normalizedIcon = iconValue.Trim();
-                if (normalizedIcon.Length > 1 && normalizedIcon[0] == '"' && normalizedIcon[^1] == '"')
-                    normalizedIcon = normalizedIcon[1..^1];
-                var separator = normalizedIcon.IndexOf(',');
-                if (separator >= 0)
-                    normalizedIcon = normalizedIcon[..separator].Trim();
-
-                // DisplayIcon normally points to an EXE and is not an image.
-                // Passing it to WinUI Image can terminate the page during decoding.
-                if (IsSupportedImagePath(normalizedIcon) && File.Exists(normalizedIcon))
-                    icons[displayName.Trim()] = normalizedIcon;
+                var iconPath = ResolveIconPath(iconValue);
+                if (iconPath is not null)
+                    icons[displayName.Trim()] = iconPath;
             }
         }
 
         return icons;
+    }
+
+    private static string? ResolveIconPath(string displayIcon)
+    {
+        try
+        {
+            var path = Environment.ExpandEnvironmentVariables(displayIcon.Trim());
+            var index = 0;
+            var comma = path.LastIndexOf(',');
+            if (comma > 0 && int.TryParse(path[(comma + 1)..].Trim(), out var parsed))
+            {
+                index = parsed;
+                path = path[..comma];
+            }
+
+            path = path.Trim().Trim('"');
+            if (!File.Exists(path)) return null;
+            if (IsSupportedImagePath(path)) return path;
+
+            var extension = Path.GetExtension(path);
+            if (!extension.Equals(".exe", StringComparison.OrdinalIgnoreCase)
+                && !extension.Equals(".dll", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            var cacheDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "OpenDriverUpdater", "icon-cache");
+            var key = $"{path}|{index}|{File.GetLastWriteTimeUtc(path).Ticks}";
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)));
+            var pngPath = Path.Combine(cacheDirectory, hash + ".png");
+            if (File.Exists(pngPath)) return pngPath;
+
+            using var icon = System.Drawing.Icon.ExtractIcon(path, index, 64);
+            if (icon is null) return null;
+
+            Directory.CreateDirectory(cacheDirectory);
+            using var bitmap = icon.ToBitmap();
+            bitmap.Save(pngPath, System.Drawing.Imaging.ImageFormat.Png);
+            return pngPath;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static bool IsSupportedImagePath(string path)

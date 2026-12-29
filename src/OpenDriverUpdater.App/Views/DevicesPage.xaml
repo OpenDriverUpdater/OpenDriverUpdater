@@ -45,9 +45,14 @@
                                 <Border Grid.Column="0" Width="40" Height="40" CornerRadius="20" Background="{StaticResource SurfaceBrush}" VerticalAlignment="Center">
                                     <Grid>
                                         <FontIcon Glyph="{Binding Device.Class, Converter={StaticResource DeviceClassToIconConverter}}"
-                                                  FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="18" Opacity="0.8" />
-                                        <Image Source="{Binding Device, Converter={StaticResource VendorLogoConverter}}"
-                                               Width="28" Height="28" Stretch="Uniform" />
+                                                  FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="18" Opacity="0.8"
+                                                  Visibility="{Binding Device, Converter={StaticResource VendorLogoConverter}, ConverterParameter=Fallback}" />
+                                        <!-- White badge: black and dark-blue logos are invisible on the dark surface -->
+                                        <Border Width="40" Height="40" CornerRadius="20" Background="White"
+                                                Visibility="{Binding Device, Converter={StaticResource VendorLogoConverter}, ConverterParameter=Logo}">
+                                            <Image Source="{Binding Device, Converter={StaticResource VendorLogoConverter}}"
+                                                   Width="26" Height="26" Stretch="Uniform" />
+                                        </Border>
                                     </Grid>
                                 </Border>
 

@@ -1,3 +1,4 @@
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media.Imaging;
 using OpenDriverUpdater.Core.Models;
@@ -31,16 +32,24 @@ public sealed class VendorLogoConverter : IValueConverter
 
     public object Convert(object value, Type targetType, object parameter, string language)
     {
-        if (value is not DeviceInfo device)
-            return string.Empty;
+        string? slug = null;
+        if (value is DeviceInfo device)
+        {
+            var identity = $"{device.Manufacturer} {device.Name}".ToLowerInvariant();
+            slug = Vendors.FirstOrDefault(v => v.Names.Any(identity.Contains)).Slug;
+        }
 
-        var identity = $"{device.Manufacturer} {device.Name}".ToLowerInvariant();
-        var vendor = Vendors.FirstOrDefault(v => v.Names.Any(identity.Contains));
+        // "Logo" and "Fallback" toggle the white logo badge and the device-class glyph.
+        if (parameter is "Logo")
+            return slug is null ? Visibility.Collapsed : Visibility.Visible;
+        if (parameter is "Fallback")
+            return slug is null ? Visibility.Visible : Visibility.Collapsed;
+
         // Use the packaged SVG instead of a remote URL. This keeps vendor
         // logos visible in the offline desktop app and in portable releases.
-        return vendor.Slug is null
+        return slug is null
             ? string.Empty
-            : new SvgImageSource { UriSource = new Uri($"ms-appx:///Assets/vendor-icons/{vendor.Slug}.svg") };
+            : new SvgImageSource { UriSource = new Uri($"ms-appx:///Assets/vendor-icons/{slug}.svg") };
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
