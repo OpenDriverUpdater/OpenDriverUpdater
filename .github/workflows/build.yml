@@ -163,9 +163,12 @@ jobs:
         if gh release view "$TAG" >/dev/null 2>&1; then
           gh release upload "$TAG" release/* --clobber
         else
-          gh release create "$TAG" release/* \
+          # Create the release first, then upload assets explicitly. This keeps
+          # the binary upload visible even when generated notes contain globs.
+          gh release create "$TAG" \
             --title "$TAG" \
             --generate-notes \
             --notes "$NOTE" \
             $PRERELEASE_FLAG
+          gh release upload "$TAG" release/* --clobber
         fi
