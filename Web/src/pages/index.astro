@@ -40,6 +40,12 @@
     </noscript>
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/motion.css">
+    <script is:inline>
+        (() => {
+            const theme = localStorage.getItem('odu-site-theme');
+            if (theme) document.documentElement.dataset.theme = theme;
+        })();
+    </script>
 </head>
 
 <body>
@@ -60,6 +66,17 @@
                 <a href="#how-it-works">How it Works</a>
                 <a href="#safety">Safety</a>
                 <a href="#cli">CLI</a>
+                <label class="theme-picker" for="theme-picker">
+                    <span aria-hidden="true">◌</span>
+                    <select id="theme-picker" aria-label="Choose site theme">
+                        <option value="midnight">Midnight</option>
+                        <option value="snow">Snow</option>
+                        <option value="new-year">New Year</option>
+                        <option value="autumn">Autumn</option>
+                        <option value="spring">Spring</option>
+                        <option value="summer">Summer</option>
+                    </select>
+                </label>
                 <a href="https://github.com/OpenDriverUpdater" class="nav__cta" target="_blank" rel="noopener">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                         <path

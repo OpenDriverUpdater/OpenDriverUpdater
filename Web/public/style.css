@@ -72,6 +72,67 @@ main { padding-top: 118px; }
     --duration:     0.3s;
 }
 
+/* User-selectable site palettes. The selected theme is stored locally. */
+html[data-theme="snow"] {
+    --bg: #071523; --bg-elevated: #0d2033; --bg-card: #122b43; --bg-card-hover: #1a405e;
+    --surface: #244a67; --text: #effaff; --text-muted: #b9d8ea; --text-dim: #8cb1c8;
+    --accent: #bcecff; --accent-glow: rgba(117, 200, 255, .18); --accent-solid: #4eb8e8;
+    --green: #9be8c7; --purple: #b8b5ff; --red: #ff9aae; --orange: #d8f3ff; --blue: #91d9ff;
+}
+
+html[data-theme="new-year"] {
+    --bg: #090f20; --bg-elevated: #111b35; --bg-card: #17264a; --bg-card-hover: #243c6a;
+    --surface: #2d4776; --text: #f2f6ff; --text-muted: #bdcbea; --text-dim: #8d9cc0;
+    --accent: #ff718e; --accent-glow: rgba(255, 113, 142, .16); --accent-solid: #e94068;
+    --green: #65e4ad; --purple: #c0b4ff; --red: #ff718e; --orange: #ffd166; --blue: #78baff;
+}
+
+html[data-theme="autumn"] {
+    --bg: #1b100d; --bg-elevated: #2a1712; --bg-card: #382016; --bg-card-hover: #57311e;
+    --surface: #673b25; --text: #fff0dc; --text-muted: #e3bfa1; --text-dim: #b48668;
+    --accent: #ffb45e; --accent-glow: rgba(255, 180, 94, .16); --accent-solid: #e77b32;
+    --green: #a7d889; --purple: #d6a5cf; --red: #ff8a65; --orange: #ffd166; --blue: #9dc9ff;
+}
+
+html[data-theme="spring"] {
+    --bg: #091b16; --bg-elevated: #102a21; --bg-card: #153a2d; --bg-card-hover: #1e5742;
+    --surface: #286b50; --text: #eafff1; --text-muted: #b7dfc7; --text-dim: #82b398;
+    --accent: #83e6aa; --accent-glow: rgba(131, 230, 170, .16); --accent-solid: #32b978;
+    --green: #a2f09e; --purple: #c3b1ff; --red: #ff9eaf; --orange: #ffe08a; --blue: #9ddcff;
+}
+
+html[data-theme="summer"] {
+    --bg: #061b24; --bg-elevated: #0a2b37; --bg-card: #0e3b49; --bg-card-hover: #15586a;
+    --surface: #1b7180; --text: #eaffff; --text-muted: #b4e2e5; --text-dim: #80b9bf;
+    --accent: #62e5d0; --accent-glow: rgba(98, 229, 208, .16); --accent-solid: #16a6b7;
+    --green: #9df0a9; --purple: #c6b7ff; --red: #ff9da9; --orange: #ffe08a; --blue: #9cddff;
+}
+
+html[data-theme] .section__title { color: var(--text); }
+
+.theme-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 9px;
+    border: 1px solid var(--border-hover);
+    border-radius: 10px;
+    color: var(--text-muted);
+    background: rgba(255, 255, 255, .04);
+}
+
+.theme-picker select {
+    border: 0;
+    outline: 0;
+    color: var(--text);
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.theme-picker option { color: #0b1220; background: #fff; }
+
 html {
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;

@@ -17,6 +17,22 @@
 
     window.addEventListener('scroll', handleScroll, { passive: true });
 
+    // ── Site themes ──────────────────────────────────
+    const setupThemePicker = () => {
+        const picker = document.getElementById('theme-picker');
+        if (!picker) return;
+        const themes = new Set(['midnight', 'snow', 'new-year', 'autumn', 'spring', 'summer']);
+        const saved = localStorage.getItem('odu-site-theme');
+        const active = themes.has(saved) ? saved : 'midnight';
+        document.documentElement.dataset.theme = active;
+        picker.value = active;
+        picker.addEventListener('change', () => {
+            const next = themes.has(picker.value) ? picker.value : 'midnight';
+            document.documentElement.dataset.theme = next;
+            localStorage.setItem('odu-site-theme', next);
+        });
+    };
+
     // ── Reveal on Scroll ──────────────────────────────
     const revealElements = () => {
         const targets = document.querySelectorAll(
@@ -199,6 +215,7 @@
 
     // ── Init ──────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', () => {
+        setupThemePicker();
         addStagger();
         revealElements();
         animateCounter();
