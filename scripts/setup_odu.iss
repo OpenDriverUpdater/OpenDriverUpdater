@@ -68,4 +68,4 @@ Name: "{autodesktop}\OpenDriverUpdater"; Filename: "{app}\OpenDriverUpdater.exe"
 
 [Run]
 ; Launch app after install
-Filename: "{app}\OpenDriverUpdater.exe"; Description: "{cm:LaunchProgram,OpenDriverUpdater}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\OpenDriverUpdater.exe"; Description: "{cm:LaunchProgram,OpenDriverUpdater}"; Flags: nowait postinstall skipifsilent shellexec

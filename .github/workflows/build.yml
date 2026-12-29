@@ -58,6 +58,47 @@ jobs:
           throw "App closed on startup, exit code $($process.ExitCode)"
         }
         Stop-Process -Id $process.Id -Force
+    - name: Build single-file exe and setup
+      shell: pwsh
+      run: |
+        [xml]$project = Get-Content src/OpenDriverUpdater.App/OpenDriverUpdater.App.csproj
+        $version = "$($project.Project.PropertyGroup.Version)".Trim()
+        New-Item -ItemType Directory -Force dist | Out-Null
+        dotnet publish src/OpenDriverUpdater.App/OpenDriverUpdater.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -o ./publish/single
+        if ($LASTEXITCODE -ne 0) { throw "Single-file publish failed" }
+        Copy-Item ./publish/single/OpenDriverUpdater.exe ./dist/OpenDriverUpdater-single.exe
+        $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $iscc) {
+          choco install innosetup -y --no-progress
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+        }
+        if (-not $iscc) { throw "ISCC.exe not found" }
+        & $iscc.FullName "/DAppVersion=$version" "/DAppVersionLabel=$version" "/DPublishDir=..\publish\win-app" scripts/setup_odu.iss
+        if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+    - name: Test setup and single-file exe
+      shell: pwsh
+      timeout-minutes: 5
+      run: |
+        function Test-Startup([string]$exe) {
+          $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+          Start-Sleep -Seconds 30
+          if ($process.HasExited) { throw "$exe closed on startup, exit code $($process.ExitCode)" }
+          Stop-Process -Id $process.Id -Force
+          $process.WaitForExit()
+        }
+        $setup = (Get-ChildItem ./dist/*-setup.exe).FullName
+        $install = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+        if ($install.ExitCode -ne 0) { throw "Setup failed, exit code $($install.ExitCode)" }
+        Test-Startup "$env:ProgramFiles\OpenDriverUpdater\OpenDriverUpdater.exe"
+        $alone = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'single-test')
+        Copy-Item ./dist/OpenDriverUpdater-single.exe $alone
+        Test-Startup (Join-Path $alone 'OpenDriverUpdater-single.exe')
+    - name: Upload setup and single-file exe
+      uses: actions/upload-artifact@v4
+      with:
+        name: OpenDriverUpdater-Installers
+        path: ./dist/*.exe
+        if-no-files-found: error
     - name: Sign Windows executable (optional, tag builds only)
       id: sign
       shell: pwsh
@@ -80,6 +121,10 @@ jobs:
         if ($LASTEXITCODE -ne 0) {
           Remove-Item $pfx -Force
           throw "İmzalama başarısız: signtool çıkış kodu $LASTEXITCODE"
+        }
+        foreach ($file in Get-ChildItem ./dist/*.exe) {
+          & $signtool.FullName sign /f $pfx /p $env:WIN_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $file.FullName
+          if ($LASTEXITCODE -ne 0) { throw "İmzalama başarısız: $($file.Name)" }
         }
         Remove-Item $pfx -Force
         "signed=true" >> $env:GITHUB_OUTPUT
@@ -157,6 +202,9 @@ jobs:
         # archive and launch OpenDriverUpdater.exe from the extracted folder.
         (cd dist/OpenDriverUpdater-Windows && zip -qr "../../release/OpenDriverUpdater-${TAG}-win-x64-portable.zip" .)
 
+        cp dist/OpenDriverUpdater-Installers/*-setup.exe "release/OpenDriverUpdater-${TAG}-win-x64-setup.exe"
+        cp dist/OpenDriverUpdater-Installers/OpenDriverUpdater-single.exe "release/OpenDriverUpdater-${TAG}-win-x64.exe"
+
         # upload-artifact çalıştırma iznini (+x) kaybeder; tar.gz içinde geri verilir.
         chmod +x dist/OpenDriverUpdater-Linux/odu
         tar -czf "release/odu-${TAG}-linux-x64.tar.gz" -C dist/OpenDriverUpdater-Linux odu
@@ -182,11 +230,7 @@ jobs:
 
         # Job yeniden çalıştırılırsa hata vermesin: varsa güncelle, yoksa oluştur.
         if gh release view "$TAG" >/dev/null 2>&1; then
-        gh release upload "$TAG" \
-            "release/OpenDriverUpdater-${TAG}-win-x64-portable.zip" \
-            "release/odu-${TAG}-linux-x64.tar.gz" \
-            "release/SHA256SUMS.txt" \
-            --repo "$GH_REPO" --clobber
+          gh release upload "$TAG" release/* --repo "$GH_REPO" --clobber
         else
           # Create the release first, then upload assets explicitly. This keeps
           # the binary upload visible even when generated notes contain globs.
@@ -196,9 +240,5 @@ jobs:
             --generate-notes \
             --notes "$NOTE" \
             $PRERELEASE_FLAG
-          gh release upload "$TAG" \
-            "release/OpenDriverUpdater-${TAG}-win-x64-portable.zip" \
-            "release/odu-${TAG}-linux-x64.tar.gz" \
-            "release/SHA256SUMS.txt" \
-            --repo "$GH_REPO" --clobber
+          gh release upload "$TAG" release/* --repo "$GH_REPO" --clobber
         fi

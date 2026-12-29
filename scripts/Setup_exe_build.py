@@ -13,7 +13,7 @@ DIST_DIR = os.path.join(ROOT_DIR, "dist")
 PUBLISH_DIR = os.path.join(DIST_DIR, "publish")
 CERT_PATH = os.path.join(ROOT_DIR, "certs", "OpenDriverUpdater.pfx")
 APP_EXE_NAME = "OpenDriverUpdater.App.exe"
-CERT_PASS = "odo85214425s-a515qs"
+CERT_PASS = os.environ.get("ODU_CERT_PASSWORD")
 ISS_SCRIPT = os.path.join(ROOT_DIR, "scripts", "setup_odu.iss")
 
 # Common tool paths
@@ -51,6 +51,8 @@ def fix_encoding(directory):
                     f.write(content)
 
 def main():
+    if os.path.exists(SIGNTOOL) and os.path.exists(CERT_PATH) and not CERT_PASS:
+        raise RuntimeError("ODU_CERT_PASSWORD must be set for code signing; no password is stored in the repository")
     # 1. Clean Dist & App Artifacts
     if os.path.exists(DIST_DIR):
         print(f"Cleaning {DIST_DIR}...")
