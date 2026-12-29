@@ -34,3 +34,13 @@ CREATE TABLE IF NOT EXISTS announcements (
 );
 
 CREATE INDEX IF NOT EXISTS idx_announcements_active ON announcements (is_active);
+
+-- Site-wide appearance controlled from the admin panel.
+CREATE TABLE IF NOT EXISTS site_settings (
+  setting_key TEXT PRIMARY KEY,
+  setting_value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+INSERT OR IGNORE INTO site_settings (setting_key, setting_value, updated_at)
+VALUES ('theme', 'midnight', strftime('%s', 'now') * 1000);

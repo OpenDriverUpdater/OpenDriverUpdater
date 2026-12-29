@@ -17,21 +17,18 @@
 
     window.addEventListener('scroll', handleScroll, { passive: true });
 
-    // ── Site themes ──────────────────────────────────
-    const setupThemePicker = () => {
-        const picker = document.getElementById('theme-picker');
-        if (!picker) return;
-        const themes = new Set(['midnight', 'snow', 'new-year', 'autumn', 'spring', 'summer']);
-        const saved = localStorage.getItem('odu-site-theme');
-        const active = themes.has(saved) ? saved : 'midnight';
-        document.documentElement.dataset.theme = active;
-        picker.value = active;
-        picker.addEventListener('change', () => {
-            const next = themes.has(picker.value) ? picker.value : 'midnight';
-            document.documentElement.dataset.theme = next;
-            localStorage.setItem('odu-site-theme', next);
-        });
-    };
+    // ── Admin-controlled site theme ──────────────────
+    async function fetchSiteTheme() {
+        try {
+            const response = await fetch('/api/site-settings', { cache: 'no-store' });
+            if (!response.ok) return;
+            const data = await response.json();
+            const themes = new Set(['midnight', 'snow', 'new-year', 'autumn', 'spring', 'summer']);
+            if (themes.has(data.theme)) document.documentElement.dataset.theme = data.theme;
+        } catch (err) {
+            console.warn('Site theme could not be loaded:', err);
+        }
+    }
 
     // ── Reveal on Scroll ──────────────────────────────
     const revealElements = () => {
@@ -215,7 +212,7 @@
 
     // ── Init ──────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', () => {
-        setupThemePicker();
+        fetchSiteTheme();
         addStagger();
         revealElements();
         animateCounter();

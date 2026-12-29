@@ -28,6 +28,7 @@ export interface Env {
 
 const MAX_FILE_BYTES = 96 * 1024 * 1024; // 96 MiB safety cap (128 MiB isolate memory)
 const DRIVER_CATEGORIES = ['GPU', 'AUDIO', 'NETWORK', 'CHIPSET', 'STORAGE', 'OTHER'] as const;
+const SITE_THEMES = ['midnight', 'snow', 'new-year', 'autumn', 'spring', 'summer'] as const;
 
 // ---------------------------------------------------------------------------
 // Zod schemas (input validation)
@@ -51,6 +52,10 @@ const announcementSchema = z.object({
   title: z.string().trim().min(1).max(200),
   body: z.string().trim().min(1).max(2000),
   is_active: z.boolean().optional(),
+});
+
+const siteSettingsSchema = z.object({
+  theme: z.enum(SITE_THEMES),
 });
 
 // ---------------------------------------------------------------------------
@@ -332,6 +337,18 @@ app.get('/api/announcements', async (c) => {
   });
 });
 
+// GET /api/site-settings — public appearance settings selected by the admin
+app.get('/api/site-settings', async (c) => {
+  const row = await c.env.DB.prepare(
+    `SELECT setting_value FROM site_settings WHERE setting_key = 'theme'`,
+  ).first<{ setting_value: string }>();
+  const theme = SITE_THEMES.includes(row?.setting_value as (typeof SITE_THEMES)[number]) ? row!.setting_value : 'midnight';
+  return c.json({ theme }, 200, {
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*',
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Admin API (protected)
 // ---------------------------------------------------------------------------
@@ -449,6 +466,18 @@ app.post('/api/admin/announcements', async (c) => {
     .bind(crypto.randomUUID(), parsed.data.title, parsed.data.body, parsed.data.is_active === false ? 0 : 1, now, now)
     .run();
   return c.json({ ok: true }, 201);
+});
+
+// PUT /api/admin/site-settings — change the public site appearance
+app.put('/api/admin/site-settings', async (c) => {
+  const parsed = siteSettingsSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid theme' }, 400);
+  await c.env.DB.prepare(
+    `INSERT INTO site_settings (setting_key, setting_value, updated_at)
+     VALUES ('theme', ?, ?)
+     ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = excluded.updated_at`,
+  ).bind(parsed.data.theme, Date.now()).run();
+  return c.json({ ok: true, theme: parsed.data.theme });
 });
 
 // ---------------------------------------------------------------------------

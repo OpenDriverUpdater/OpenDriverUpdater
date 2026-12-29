@@ -205,6 +205,26 @@ import './admin.css';
     }
   }
 
+  async function loadSiteSettings() {
+    const data = await api('/api/site-settings');
+    const picker = document.getElementById('admin-theme');
+    if (picker && data.theme) picker.value = data.theme;
+  }
+
+  async function onThemeSubmit(e) {
+    e.preventDefault();
+    try {
+      await api('/api/admin/site-settings', {
+        method: 'PUT',
+        headers: authedHeaders(true),
+        body: JSON.stringify({ theme: document.getElementById('admin-theme').value }),
+      });
+      showStatus('Site theme updated. Refresh the main site to see it.', 'info');
+    } catch (err) {
+      showStatus(err.message, 'error');
+    }
+  }
+
   // ---- Init ----
   function buildCategoryOptions() {
     const sel = document.getElementById('category');
@@ -228,11 +248,13 @@ import './admin.css';
     };
     document.getElementById('driver-form').onsubmit = onFormSubmit;
     document.getElementById('announcement-form').onsubmit = onAnnouncementSubmit;
+    document.getElementById('theme-form').onsubmit = onThemeSubmit;
     document.getElementById('btn-cancel').onclick = resetForm;
 
     // The public driver list does not require admin authentication, so the
     // panel should not appear empty just because no Bearer token is stored.
     loadDrivers().catch((err) => showStatus(err.message, 'error'));
+    loadSiteSettings().catch((err) => showStatus(err.message, 'error'));
   }
 
   document.addEventListener('DOMContentLoaded', init);
