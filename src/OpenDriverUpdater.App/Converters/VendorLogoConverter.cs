@@ -3,7 +3,7 @@ using OpenDriverUpdater.Core.Models;
 
 namespace OpenDriverUpdater.App.Converters;
 
-/// <summary>Maps known hardware vendors to packaged local SVG logos with a class-icon fallback.</summary>
+/// <summary>Maps known hardware vendors to official Simple Icons SVGs with a class-icon fallback.</summary>
 public sealed class VendorLogoConverter : IValueConverter
 {
     private static readonly (string[] Names, string Slug, string Color)[] Vendors =
@@ -35,7 +35,10 @@ public sealed class VendorLogoConverter : IValueConverter
 
         var identity = $"{device.Manufacturer} {device.Name}".ToLowerInvariant();
         var vendor = Vendors.FirstOrDefault(v => v.Names.Any(identity.Contains));
-        return vendor.Slug is null ? string.Empty : $"ms-appx:///Assets/vendor-icons/{vendor.Slug}.svg";
+        // Simple Icons serves the original brand SVGs. The device-class glyph
+        // remains underneath as a fallback when a vendor is not recognized or
+        // the network is unavailable.
+        return vendor.Slug is null ? string.Empty : $"https://cdn.simpleicons.org/{vendor.Slug}/{vendor.Color}";
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
