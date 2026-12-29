@@ -40,7 +40,7 @@ public sealed class VendorLogoConverter : IValueConverter
         // logos visible in the offline desktop app and in portable releases.
         return vendor.Slug is null
             ? string.Empty
-            : new BitmapImage(new Uri($"ms-appx:///Assets/vendor-icons/{vendor.Slug}.svg"));
+            : new SvgImageSource { UriSource = new Uri($"ms-appx:///Assets/vendor-icons/{vendor.Slug}.svg") };
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
