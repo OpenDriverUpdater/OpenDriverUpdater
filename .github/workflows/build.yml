@@ -73,7 +73,9 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: OpenDriverUpdater-Windows
-        path: ./publish/win-app/OpenDriverUpdater.exe
+        # The portable build must include the managed DLLs, WinUI runtime
+        # files, native libraries, and bundled vendor SVGs.
+        path: ./publish/win-app
 
   build_linux:
     name: Build & Test (Linux CLI)
