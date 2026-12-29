@@ -29,9 +29,10 @@ public partial class App : Application
     public static ISoftwareUpdateService SoftwareUpdates { get; private set; } = null!;
     public static IGitHubUpdateService AppUpdates { get; private set; } = null!;
     public static IRegistryHealthScanner RegistryScanner { get; private set; } = null!;
-    public static UiSettings UiSettings { get; } = UiSettings.Load();
-
-    public static readonly IReadOnlyList<string> Themes = ["Midnight", "New Year", "Autumn", "Spring", "Summer"];
+    // These static values must be initialized before UiSettings.Load() calls
+    // IsSupportedTheme during application startup.
+    public static readonly IReadOnlyList<string> Themes = ["Midnight", "Snow", "New Year", "Autumn", "Spring", "Summer"];
+    public static UiSettings UiSettings { get; private set; } = null!;
 
     /// <summary>
     /// Discord Developer Portal Application ID / Client ID.
@@ -44,12 +45,13 @@ public partial class App : Application
     {
         Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY", AppContext.BaseDirectory);
         this.InitializeComponent();
-        ApplyTheme(UiSettings.Theme);
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         InitializeServices();
+        UiSettings = OpenDriverUpdater.App.UiSettings.Load();
+        ApplyTheme(UiSettings.Theme);
 
         _window = new MainWindow();
         _window.Closed += OnMainWindowClosed;
@@ -121,6 +123,7 @@ public partial class App : Application
     {
         var palette = theme switch
         {
+            "Snow" => new ThemePalette("#CBE7FF", "#75C8FF", "#0E1B2A", "#1F3A56", "#F2FAFF", "#B5F3D3", "#B7E6FF"),
             "New Year" => new ThemePalette("#11213D", "#2E7DFF", "#74D7FF", "#1B315A", "#EAF6FF", "#6BE3B4", "#FFD166"),
             "Autumn" => new ThemePalette("#281A16", "#C65D2E", "#F0A35B", "#4A2A1D", "#FFE6D1", "#87C98A", "#F4C95D"),
             "Spring" => new ThemePalette("#10231D", "#2EA66F", "#79D9A4", "#174133", "#E6FFF0", "#8FE388", "#F4D35E"),

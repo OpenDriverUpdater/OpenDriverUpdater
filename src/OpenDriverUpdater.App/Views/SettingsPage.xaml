@@ -16,7 +16,7 @@
 			<StackPanel Spacing="8">
 				<TextBlock Text="Appearance" Style="{StaticResource SubtitleTextBlockStyle}" />
 				<ComboBox Header="Theme" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme, Mode=TwoWay}" Width="260" />
-				<TextBlock Text="Choose Midnight, New Year, Autumn, Spring, or Summer colors." Opacity="0.6" TextWrapping="Wrap" />
+				<TextBlock Text="Choose Midnight, Snow, New Year, Autumn, Spring, or Summer colors." Opacity="0.6" TextWrapping="Wrap" />
 			</StackPanel>
 
 			<!-- Source Priorities -->
