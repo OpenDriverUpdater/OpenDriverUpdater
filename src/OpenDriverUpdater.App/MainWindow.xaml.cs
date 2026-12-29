@@ -18,6 +18,9 @@ public sealed partial class MainWindow : Window
     {
         this.InitializeComponent();
         Title = $"{AppInfo.DisplayName} {AppInfo.VersionLabel}";
+        SnowDecor.Visibility = App.UiSettings.Theme == "Snow"
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
         // Set Window Icon
         var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
