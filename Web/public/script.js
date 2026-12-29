@@ -24,10 +24,38 @@
             if (!response.ok) return;
             const data = await response.json();
             const themes = new Set(['midnight', 'snow', 'new-year', 'autumn', 'spring', 'summer']);
-            if (themes.has(data.theme)) document.documentElement.dataset.theme = data.theme;
+            if (themes.has(data.theme)) {
+                document.documentElement.dataset.theme = data.theme;
+                renderSnowfall(data.theme === 'snow');
+            }
         } catch (err) {
             console.warn('Site theme could not be loaded:', err);
         }
+    }
+
+    function renderSnowfall(enabled) {
+        let layer = document.querySelector('.snowfall');
+        if (!enabled) {
+            layer?.remove();
+            return;
+        }
+        if (layer) return;
+        layer = document.createElement('div');
+        layer.className = 'snowfall';
+        layer.setAttribute('aria-hidden', 'true');
+        const symbols = ['❄', '❅', '❆', '·'];
+        for (let i = 0; i < 34; i += 1) {
+            const flake = document.createElement('span');
+            flake.className = 'snowflake';
+            flake.textContent = symbols[i % symbols.length];
+            flake.style.left = `${(i * 29) % 101}%`;
+            flake.style.setProperty('--flake-size', `${10 + (i % 4) * 5}px`);
+            flake.style.setProperty('--flake-duration', `${9 + (i % 8)}s`);
+            flake.style.setProperty('--flake-delay', `${-(i % 13)}s`);
+            flake.style.setProperty('--flake-drift', `${12 + (i % 5) * 8}px`);
+            layer.appendChild(flake);
+        }
+        document.body.appendChild(layer);
     }
 
     // ── Reveal on Scroll ──────────────────────────────

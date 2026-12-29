@@ -110,6 +110,35 @@ html[data-theme="summer"] {
 
 html[data-theme] .section__title { color: var(--text); }
 
+/* Snow theme: a calm icy glow plus lightweight falling snow. */
+.snowfall {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity .5s ease;
+}
+
+html[data-theme="snow"] .snowfall { opacity: .72; }
+
+.snowflake {
+    position: absolute;
+    top: -8vh;
+    color: #eaf9ff;
+    text-shadow: 0 0 12px rgba(190, 235, 255, .95);
+    font-size: var(--flake-size, 16px);
+    animation: snow-fall var(--flake-duration, 12s) linear infinite;
+    animation-delay: var(--flake-delay, 0s);
+}
+
+@keyframes snow-fall {
+    0% { transform: translate3d(0, -10vh, 0) rotate(0deg); }
+    50% { transform: translate3d(var(--flake-drift, 24px), 52vh, 0) rotate(180deg); }
+    100% { transform: translate3d(calc(var(--flake-drift, 24px) * -1), 112vh, 0) rotate(360deg); }
+}
+
 .theme-picker {
     display: inline-flex;
     align-items: center;

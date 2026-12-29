@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
+using System.Text.Json;
 using OpenDriverUpdater.Core.Interfaces;
 using OpenDriverUpdater.Core.Services;
 using OpenDriverUpdater.Infrastructure.Hardware;
@@ -16,6 +17,7 @@ namespace OpenDriverUpdater.App;
 public partial class App : Application
 {
     private Window? _window;
+    private static readonly HttpClient ThemeClient = new() { Timeout = TimeSpan.FromSeconds(8) };
 
     // ── Services (simple DI — Phase 2'de Microsoft.Extensions.DependencyInjection geçilecek) ──
     public static ILoggerService Logger { get; private set; } = null!;
@@ -47,11 +49,12 @@ public partial class App : Application
         this.InitializeComponent();
     }
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         InitializeServices();
         UiSettings = OpenDriverUpdater.App.UiSettings.Load();
         ApplyTheme(UiSettings.Theme);
+        await SyncThemeFromSiteAsync();
 
         _window = new MainWindow();
         _window.Closed += OnMainWindowClosed;
@@ -115,6 +118,26 @@ public partial class App : Application
         var discordAppId = Environment.GetEnvironmentVariable("ODU_DISCORD_APP_ID")
             ?? DiscordApplicationId;
         DiscordPresence = new DiscordPresenceService(discordAppId, enabled: true);
+    }
+
+    private static async Task SyncThemeFromSiteAsync()
+    {
+        try
+        {
+            using var response = await ThemeClient.GetAsync("https://odu.crty-dev.com/api/site-settings");
+            if (!response.IsSuccessStatusCode) return;
+            using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+            var theme = document.RootElement.GetProperty("theme").GetString();
+            if (!IsSupportedTheme(theme) || string.Equals(theme, UiSettings.Theme, StringComparison.Ordinal)) return;
+
+            UiSettings.Theme = theme!;
+            UiSettings.Save();
+            ApplyTheme(theme);
+        }
+        catch (Exception ex)
+        {
+            Logger?.Debug("Could not sync site theme: {Error}", ex.Message);
+        }
     }
 
     public static bool IsSupportedTheme(string? theme) => !string.IsNullOrWhiteSpace(theme) && Themes.Contains(theme);
