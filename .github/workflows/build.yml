@@ -58,15 +58,12 @@ jobs:
           throw "App closed on startup, exit code $($process.ExitCode)"
         }
         Stop-Process -Id $process.Id -Force
-    - name: Build single-file exe and setup
+    - name: Build setup installer
       shell: pwsh
       run: |
         [xml]$project = Get-Content src/OpenDriverUpdater.App/OpenDriverUpdater.App.csproj
         $version = "$($project.Project.PropertyGroup.Version)".Trim()
         New-Item -ItemType Directory -Force dist | Out-Null
-        dotnet publish src/OpenDriverUpdater.App/OpenDriverUpdater.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -o ./publish/single
-        if ($LASTEXITCODE -ne 0) { throw "Single-file publish failed" }
-        Copy-Item ./publish/single/OpenDriverUpdater.exe ./dist/OpenDriverUpdater-single.exe
         $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $iscc) {
           choco install innosetup -y --no-progress
@@ -90,10 +87,7 @@ jobs:
         $install = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
         if ($install.ExitCode -ne 0) { throw "Setup failed, exit code $($install.ExitCode)" }
         Test-Startup "$env:ProgramFiles\OpenDriverUpdater\OpenDriverUpdater.exe"
-        $alone = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'single-test')
-        Copy-Item ./dist/OpenDriverUpdater-single.exe $alone
-        Test-Startup (Join-Path $alone 'OpenDriverUpdater-single.exe')
-    - name: Upload setup and single-file exe
+    - name: Upload setup installer
       uses: actions/upload-artifact@v4
       with:
         name: OpenDriverUpdater-Installers
@@ -203,8 +197,6 @@ jobs:
         (cd dist/OpenDriverUpdater-Windows && zip -qr "../../release/OpenDriverUpdater-${TAG}-win-x64-portable.zip" .)
 
         cp dist/OpenDriverUpdater-Installers/*-setup.exe "release/OpenDriverUpdater-${TAG}-win-x64-setup.exe"
-        cp dist/OpenDriverUpdater-Installers/OpenDriverUpdater-single.exe "release/OpenDriverUpdater-${TAG}-win-x64.exe"
-
         # upload-artifact çalıştırma iznini (+x) kaybeder; tar.gz içinde geri verilir.
         chmod +x dist/OpenDriverUpdater-Linux/odu
         tar -czf "release/odu-${TAG}-linux-x64.tar.gz" -C dist/OpenDriverUpdater-Linux odu
