@@ -97,6 +97,18 @@ public partial class RecommendationViewModel : ObservableObject
             var progressHandler = new Progress<double>(p => Progress = p * 100);
             var package = await App.DownloadManager.DownloadAsync(candidate, downloadDir, progressHandler);
 
+            // Optional malware scan before any restore-point or driver-install
+            // action. A detected threat always blocks installation.
+            Status = "Scanning package with ClamAV...";
+            var clamScan = await new OpenDriverUpdater.Infrastructure.Security.ClamAvScanner(App.Logger)
+                .ScanAsync(package.FilePath);
+            if (!clamScan.Clean)
+            {
+                Status = $"Blocked: {clamScan.Message}";
+                HasError = true;
+                return;
+            }
+
             // System safety: create restore point
             Status = "Preparing system safety...";
             var safety = new OpenDriverUpdater.Infrastructure.Safety.SystemSafetyService(App.Logger);
