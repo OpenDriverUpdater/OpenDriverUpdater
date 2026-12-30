@@ -6,6 +6,9 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
+	"triggers": {
+		"crons": ["0 * * * *"]
+	},
 	// Serve Astro's static output; only API routes need the Worker first.
 	"assets": {
 		"directory": "./dist",

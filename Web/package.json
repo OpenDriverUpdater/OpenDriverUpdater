@@ -10,8 +10,8 @@
     "test:worker:failure": "node --experimental-strip-types tests/worker-r2-cleanup.test.mjs",
     "deploy": "npm run build && wrangler deploy",
     "dev:worker": "npm run build && wrangler dev",
-    "db:local": "wrangler d1 execute opendriverupdater-db --local --file=./schema.sql",
-    "db:remote": "wrangler d1 execute opendriverupdater-db --remote --file=./schema.sql"
+    "db:local": "wrangler d1 migrations apply opendriverupdater-db --local",
+    "db:remote": "wrangler d1 migrations apply opendriverupdater-db --remote"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261118.1",

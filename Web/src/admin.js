@@ -142,18 +142,25 @@ import './admin.css';
         });
         showStatus('Driver updated.');
       } else {
-        let b64;
+        const idempotencyKey = crypto.randomUUID();
         if (file) {
-          b64 = await readFileAsBase64(file);
-          headers['X-File-Base64'] = b64;
-          headers['X-File-Name'] = file.name;
-          if (file.type) headers['X-File-Type'] = file.type;
+          const form = new FormData();
+          form.append('metadata', JSON.stringify(payload));
+          form.append('file', file, file.name);
+          headers['Idempotency-Key'] = idempotencyKey;
+          await api('/api/admin/drivers', {
+            method: 'POST',
+            headers,
+            body: form,
+          });
+        } else {
+          headers['Idempotency-Key'] = idempotencyKey;
+          await api('/api/admin/drivers', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload),
+          });
         }
-        await api('/api/admin/drivers', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(payload),
-        });
         showStatus('Driver added.');
       }
       resetForm();
