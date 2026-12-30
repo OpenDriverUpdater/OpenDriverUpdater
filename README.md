@@ -62,7 +62,7 @@
 ## 📸 Preview
 
 <p align="center">
-  <img src="docs/630105071-3f859a3f-bd48-40b7-8a7d-ab79fffbe97a.png" alt="OpenDriverUpdater application preview" width="850" />
+  <img src="Web/public/img/desktop-devices.png" alt="OpenDriverUpdater application preview" width="850" />
 </p>
 
 <p align="center"><em>A modern WinUI 3 dashboard and command-line interface for Windows driver management.</em></p>

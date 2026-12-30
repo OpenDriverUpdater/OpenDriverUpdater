@@ -7,15 +7,41 @@
 
     // ── Nav Scroll Effect ─────────────────────────────
     const nav = document.getElementById('nav');
-    let lastScroll = 0;
+    const root = document.documentElement;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const motionToggle = document.getElementById('reduce-motion');
+    const motionLabel = document.getElementById('motion-preference');
+    const shouldReduceMotion = () => reducedMotion.matches || root.hasAttribute('data-reduce-motion');
 
     const handleScroll = () => {
-        const y = window.scrollY;
-        nav.classList.toggle('nav--scrolled', y > 60);
-        lastScroll = y;
+        nav.classList.toggle('nav--scrolled', window.scrollY > 60);
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+    const measureNav = () => root.style.setProperty('--nav-height', `${nav.offsetHeight}px`);
+    measureNav();
+    if ('ResizeObserver' in window) new ResizeObserver(measureNav).observe(nav);
+    else window.addEventListener('resize', measureNav);
+
+    function updateMotionPreference() {
+        const reduce = shouldReduceMotion();
+        motionToggle.checked = reduce;
+        motionToggle.disabled = reducedMotion.matches;
+        if (reduce) {
+            root.classList.remove('motion-pre', 'motion-ready');
+            heroGlow?.style.removeProperty('transform');
+        }
+        renderSnowfall(root.dataset.theme === 'snow');
+    }
+
+    motionLabel.hidden = false;
+    motionToggle.addEventListener('change', () => {
+        root.toggleAttribute('data-reduce-motion', motionToggle.checked);
+        try { localStorage.setItem('odu-reduce-motion', motionToggle.checked ? '1' : '0'); } catch {}
+        updateMotionPreference();
+    });
+    reducedMotion.addEventListener('change', updateMotionPreference);
 
     // ── Admin-controlled site theme ──────────────────
     async function fetchSiteTheme() {
@@ -35,7 +61,7 @@
 
     function renderSnowfall(enabled) {
         let layer = document.querySelector('.snowfall');
-        if (!enabled) {
+        if (!enabled || shouldReduceMotion()) {
             layer?.remove();
             return;
         }
@@ -109,96 +135,66 @@
         });
     };
 
-    // ── Smooth Scroll for Anchor Links ────────────────
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-        anchor.addEventListener('click', (e) => {
-            const href = anchor.getAttribute('href');
-            if (href === '#' || !href.startsWith('#')) return;
-            
-            const target = document.querySelector(href);
-            if (!target) return;
-            e.preventDefault();
-            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-    });
-
     // ── Parallax Glow ─────────────────────────────────
     const heroGlow = document.querySelector('.hero__glow');
     if (heroGlow) {
         window.addEventListener('mousemove', (e) => {
+            if (shouldReduceMotion()) return;
             const x = (e.clientX / window.innerWidth - 0.5) * 30;
             const y = (e.clientY / window.innerHeight - 0.5) * 20;
             heroGlow.style.transform = `translateX(calc(-50% + ${x}px)) translateY(${y}px)`;
         }, { passive: true });
     }
 
-    // ── Trust Card Counter Animation ──────────────────
-    const animateCounter = () => {
-        const scoreEl = document.querySelector('.trust-card__score');
-        if (!scoreEl || scoreEl.dataset.animated) return;
-
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    scoreEl.dataset.animated = 'true';
-                    let current = 0;
-                    const target = 55;
-                    const step = target / 40;
-                    const valueNode = document.createTextNode('0');
-                    const suffix = document.createElement('span');
-                    suffix.className = 'trust-card__max';
-                    suffix.textContent = '/55';
-                    scoreEl.replaceChildren(valueNode, suffix);
-                    const interval = setInterval(() => {
-                        current += step;
-                        if (current >= target) {
-                            current = target;
-                            clearInterval(interval);
-                        }
-                        valueNode.nodeValue = `${Math.round(current)}`;
-                    }, 25);
-                    observer.unobserve(entry.target);
-                }
-            });
-        }, { threshold: 0.5 });
-
-        observer.observe(scoreEl);
-    };
-
-    // ── GitHub API: En son sürüm bilgisini çek ─────────
-    const GITHUB_REPO = 'OpenDriverUpdater/OpenDriverUpdater';
-    const GITHUB_API = '/api/releases/latest';
-
+    const RELEASES = 'https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases';
     async function fetchLatestRelease() {
+        const status = document.getElementById('release-status');
+        status.textContent = 'Loading the latest release…';
         try {
-            const resp = await fetch(GITHUB_API, {
-                headers: { Accept: 'application/vnd.github+json' },
-                cache: 'no-cache',
-            });
-            if (!resp.ok) throw new Error(`GitHub API: ${resp.status}`);
+            const resp = await fetch('/api/releases/latest', { headers: { Accept: 'application/json' } });
+            if (!resp.ok) throw new Error(`Release API: ${resp.status}`);
             const data = await resp.json();
+            if (typeof data.tag_name !== 'string' || !/^v[\w.-]+$/.test(data.tag_name)) {
+                throw new Error('Invalid release tag');
+            }
+            const tag = data.tag_name;
+            const date = new Date(data.published_at ?? '');
+            const dateLabel = Number.isNaN(date.getTime()) ? '' : ` · ${date.toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })}`;
+            status.textContent = `Latest release: ${tag}${dateLabel}`;
 
-            const tagName = document.getElementById('release-tag');
-            const releaseNotes = document.getElementById('release-notes');
-            const releaseDate = document.getElementById('release-date');
-            const downloadLink = document.getElementById('download-link');
+            const releasePage = document.getElementById('release-page');
+            releasePage.href = `${RELEASES}/tag/${encodeURIComponent(tag)}`;
+            releasePage.textContent = `View ${tag} on GitHub`;
 
-            if (tagName) tagName.textContent = data.tag_name || 'v?';
-            if (releaseNotes && data.body) {
-                releaseNotes.textContent = data.body.slice(0, 200);
-                releaseNotes.title = data.body;
+            const notes = typeof data.release_notes === 'string' ? data.release_notes.trim() : '';
+            const unsigned = /\bunsigned\b|imzasız/i.test(notes);
+            const alpha = /\balpha\b|\balfa\b/i.test(tag) || /(?:unsigned|imzasız)[^.\n]{0,40}\b(?:alpha|alfa)\b/i.test(notes);
+            const warning = document.getElementById('release-warning');
+            warning.textContent = unsigned
+                ? `This is an unsigned ${alpha ? 'alpha build' : 'build'}. Windows SmartScreen may show a warning.`
+                : data.prerelease === true || alpha
+                    ? 'This is a preview release. Check the release notes before installing.'
+                    : 'Check the release notes for signing and verification details before installing.';
+            warning.hidden = false;
+            if (notes) {
+                document.getElementById('release-notes').textContent = notes;
+                document.getElementById('release-details').hidden = false;
             }
-            if (releaseDate && data.published_at) {
-                releaseDate.textContent = new Date(data.published_at).toLocaleDateString('tr-TR');
+
+            const assets = Array.isArray(data.assets) ? data.assets : [];
+            for (const [kind, suffix] of [['setup', 'setup.exe'], ['portable', 'portable.zip']]) {
+                const file = `OpenDriverUpdater-${tag}-win-x64-${suffix}`;
+                const url = `${RELEASES}/download/${encodeURIComponent(tag)}/${encodeURIComponent(file)}`;
+                if (assets.some(asset => asset?.name === file && asset.browser_download_url === url)) {
+                    const link = document.getElementById(`download-${kind}`);
+                    link.href = url;
+                    link.hidden = false;
+                } else {
+                    document.getElementById(`${kind}-unavailable`).hidden = false;
+                }
             }
-            if (downloadLink) {
-                const asset = data.assets?.find(a => a.name?.endsWith('.exe')) || data.assets?.[0];
-                if (asset) downloadLink.href = asset.browser_download_url;
-                else downloadLink.href = data.html_url;
-            }
-        } catch (err) {
-            console.warn('GitHub release bilgisi alınamadı:', err);
-            // Başarısız olsa da sayfa bozulmasın; statik linkler kalır.
+        } catch {
+            status.textContent = 'Release details are unavailable. Browse releases on GitHub for downloads and signing information.';
         }
     }
 
@@ -245,10 +241,12 @@
 
     // ── Init ──────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', () => {
+        updateMotionPreference();
         fetchSiteTheme();
-        addStagger();
-        revealElements();
-        animateCounter();
+        if (!shouldReduceMotion() && 'IntersectionObserver' in window) {
+            addStagger();
+            revealElements();
+        }
         fetchLatestRelease();
         fetchAnnouncements();
         fetchRepositoryPulse();

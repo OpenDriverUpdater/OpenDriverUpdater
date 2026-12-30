@@ -556,7 +556,11 @@ app.get('/api/releases/latest', async (c) => {
     { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'OpenDriverUpdater-UpdateServer' } },
   );
   const releaseJson = releaseResponse.ok
-    ? await releaseResponse.json<{ assets?: Array<{ name: string; browser_download_url: string; size: number }> }>()
+    ? await releaseResponse.json<{
+        body?: string | null;
+        prerelease?: boolean;
+        assets?: Array<{ name: string; browser_download_url: string; size: number }>;
+      }>()
     : null;
   const apiAssets = (releaseJson?.assets ?? [])
     .filter((asset) => asset.name.startsWith('OpenDriverUpdater-') || asset.name.startsWith('odu-') || asset.name === 'SHA256SUMS.txt')
@@ -579,6 +583,8 @@ app.get('/api/releases/latest', async (c) => {
   return c.json({
     tag_name: tag,
     body: `${title} is available from the official OpenDriverUpdater release server.${checksums ? `\n\nSHA256 checksums:\n${checksums}` : ''}`,
+    release_notes: releaseJson?.body ?? null,
+    prerelease: releaseJson?.prerelease ?? null,
     html_url: `https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases/tag/${tag}`,
     published_at: publishedAt,
     assets,
