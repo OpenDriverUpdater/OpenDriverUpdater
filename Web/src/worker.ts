@@ -22,11 +22,14 @@ export interface Env {
   ASSETS: Fetcher;
   TEAM_DOMAIN: string;
   ACCESS_AUD: string;
+  // Public, non-secret origin used to protect cookie-authenticated admin writes.
+  ADMIN_ORIGIN?: string;
   // Secrets — set via `wrangler secret put`:
   ADMIN_API_TOKEN: string;
 }
 
 const MAX_FILE_BYTES = 96 * 1024 * 1024; // 96 MiB safety cap (128 MiB isolate memory)
+const MAX_BASE64_CHARS = Math.ceil(MAX_FILE_BYTES / 3) * 4;
 const DRIVER_CATEGORIES = ['GPU', 'AUDIO', 'NETWORK', 'CHIPSET', 'STORAGE', 'OTHER'] as const;
 const SITE_THEMES = ['midnight', 'snow', 'new-year', 'autumn', 'spring', 'summer'] as const;
 
@@ -61,7 +64,7 @@ const siteSettingsSchema = z.object({
 // ---------------------------------------------------------------------------
 // App
 // ---------------------------------------------------------------------------
-const app = new Hono<{ Bindings: Env }>();
+export const app = new Hono<{ Bindings: Env }>();
 
 // API responses are created by Hono and can safely receive security headers.
 // Static Asset responses are supplied by Cloudflare with immutable Headers;
@@ -157,6 +160,121 @@ function b64urlToBytes(b64url: string): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(new ArrayBuffer(bin.length));
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
+}
+
+function readUint16LE(bytes: Uint8Array, offset: number): number {
+  return bytes[offset] | (bytes[offset + 1] << 8);
+}
+
+function readUint32LE(bytes: Uint8Array, offset: number): number {
+  return (
+    bytes[offset] |
+    (bytes[offset + 1] << 8) |
+    (bytes[offset + 2] << 16) |
+    (bytes[offset + 3] << 24)
+  ) >>> 0;
+}
+
+function hasBytes(bytes: Uint8Array, offset: number, length: number): boolean {
+  return offset >= 0 && length >= 0 && offset <= bytes.length - length;
+}
+
+function isValidZip(bytes: Uint8Array): boolean {
+  // Local-file, empty-archive, and spanning signatures are accepted, but the
+  // end-of-central-directory record must also be present and in bounds.
+  if (bytes.length < 22 || !hasBytes(bytes, 0, 4)) return false;
+  const signature = readUint32LE(bytes, 0);
+  if (signature !== 0x04034b50 && signature !== 0x06054b50 && signature !== 0x08074b50) return false;
+
+  const minOffset = Math.max(0, bytes.length - 65_557);
+  for (let offset = bytes.length - 22; offset >= minOffset; offset--) {
+    if (readUint32LE(bytes, offset) !== 0x06054b50 || !hasBytes(bytes, offset, 22)) continue;
+    const centralDirectorySize = readUint32LE(bytes, offset + 12);
+    const centralDirectoryOffset = readUint32LE(bytes, offset + 16);
+    if (centralDirectoryOffset > offset || centralDirectorySize > offset - centralDirectoryOffset) return false;
+    if (centralDirectorySize === 0) return true;
+
+    let entryOffset = centralDirectoryOffset;
+    const end = centralDirectoryOffset + centralDirectorySize;
+    while (entryOffset < end) {
+      if (!hasBytes(bytes, entryOffset, 46) || readUint32LE(bytes, entryOffset) !== 0x02014b50) return false;
+      const nameLength = readUint16LE(bytes, entryOffset + 28);
+      const extraLength = readUint16LE(bytes, entryOffset + 30);
+      const commentLength = readUint16LE(bytes, entryOffset + 32);
+      const entryLength = 46 + nameLength + extraLength + commentLength;
+      if (entryLength > end - entryOffset || !hasBytes(bytes, entryOffset, entryLength)) return false;
+      entryOffset += entryLength;
+    }
+    return entryOffset === end;
+  }
+  return false;
+}
+
+function isValidPortableExecutable(bytes: Uint8Array): boolean {
+  if (!hasBytes(bytes, 0, 64) || bytes[0] !== 0x4d || bytes[1] !== 0x5a) return false;
+  const peOffset = readUint32LE(bytes, 0x3c);
+  if (!hasBytes(bytes, peOffset, 24) || readUint32LE(bytes, peOffset) !== 0x00004550) return false;
+
+  const sectionCount = readUint16LE(bytes, peOffset + 6);
+  const optionalHeaderSize = readUint16LE(bytes, peOffset + 20);
+  const optionalHeaderOffset = peOffset + 24;
+  if (sectionCount === 0 || optionalHeaderSize < 2 || !hasBytes(bytes, optionalHeaderOffset, optionalHeaderSize)) return false;
+
+  const optionalMagic = readUint16LE(bytes, optionalHeaderOffset);
+  const minimumOptionalHeaderSize = optionalMagic === 0x010b ? 0x60 : optionalMagic === 0x020b ? 0x70 : 0;
+  if (optionalHeaderSize < minimumOptionalHeaderSize) return false;
+
+  const sectionTableOffset = optionalHeaderOffset + optionalHeaderSize;
+  return hasBytes(bytes, sectionTableOffset, sectionCount * 40);
+}
+
+class InstallerValidationError extends Error {}
+
+function decodeBase64File(value: string): Uint8Array {
+  if (!value || value.length > MAX_BASE64_CHARS || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) {
+    throw new InstallerValidationError('Invalid base64 file payload');
+  }
+  let decoded: string;
+  try {
+    decoded = atob(value);
+  } catch {
+    throw new InstallerValidationError('Invalid base64 file payload');
+  }
+  if (decoded.length === 0 || decoded.length > MAX_FILE_BYTES) throw new InstallerValidationError('Invalid file size');
+  return Uint8Array.from(decoded, (character) => character.charCodeAt(0));
+}
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes.buffer as ArrayBuffer);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+// This is a container/type sanity check only. It does not replace ClamAV or
+// Authenticode verification performed later by the desktop application.
+function validateInstaller(bytes: Uint8Array, fileName: string, claimedContentType?: string): '.zip' | '.exe' {
+  const extension = fileName.toLowerCase().match(/\.(zip|exe)$/)?.[1];
+  if (!extension) throw new InstallerValidationError('Only .zip and .exe files are allowed');
+
+  const contentType = claimedContentType?.toLowerCase();
+  if (contentType) {
+    const allowedTypes = extension === 'zip'
+      ? ['application/zip', 'application/x-zip-compressed', 'application/octet-stream']
+      : ['application/vnd.microsoft.portable-executable', 'application/x-msdownload', 'application/octet-stream'];
+    if (!allowedTypes.includes(contentType)) throw new InstallerValidationError('File MIME type does not match the allowed type');
+  }
+
+  if (extension === 'zip' && isValidZip(bytes)) return '.zip';
+  if (extension === 'exe' && isValidPortableExecutable(bytes)) return '.exe';
+  throw new InstallerValidationError('File content does not match the declared installer type');
+}
+
+function expectedAdminOrigin(origin: string | undefined, configuredOrigin: string | undefined): boolean {
+  if (!origin || origin === 'null' || !configuredOrigin) return false;
+  try {
+    return new URL(origin).origin === new URL(configuredOrigin).origin;
+  } catch {
+    return false;
+  }
 }
 
 /** Verify a Cloudflare Access JWT (RS256/ES256). Returns true when valid, unexpired, and audience matches. */
@@ -380,6 +498,14 @@ app.use('/api/admin/*', async (c, next) => {
   if (!rateLimit(clientIp(c), ADMIN_LIMIT)) {
     return c.json({ error: 'Rate limit exceeded' }, 429);
   }
+
+  const isStateChanging = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method);
+  const hasBearer = /^Bearer\s+.+$/i.test(c.req.header('Authorization') ?? '');
+  const hasAccessCookie = /(?:^|;\s*)CF_Authorization=([^;]+)/.test(c.req.header('Cookie') ?? '');
+  if (isStateChanging && hasAccessCookie && !hasBearer && !expectedAdminOrigin(c.req.header('Origin'), c.env.ADMIN_ORIGIN)) {
+    return c.json({ error: 'Origin not allowed for cookie-authenticated admin write' }, 403);
+  }
+
   const ok = await authorizeAdmin(c);
   if (!ok) return c.json({ error: 'Unauthorized' }, 401);
   await next();
@@ -398,22 +524,67 @@ app.post('/api/admin/drivers', async (c) => {
   let fileUrl = body.file_url ?? '';
   let r2Key: string | null = null;
 
-  // If an installer blob is provided, upload to R2 and compute the SHA-256.
+  // If an installer blob is provided, validate its content and compute the
+  // server-side SHA-256 before making it visible in R2/D1.
   const fileBase64 = c.req.header('X-File-Base64');
-  if (fileBase64) {
-    if (!body.file_hash_sha256) {
-      return c.json({ error: 'file_hash_sha256 is required when uploading a file' }, 400);
+  if (fileBase64 !== undefined) {
+    const fileName = c.req.header('X-File-Name') ?? '';
+    let uploaded = false;
+    try {
+      const bytes = decodeBase64File(fileBase64);
+      const ext = validateInstaller(bytes, fileName, c.req.header('X-File-Type'));
+      const actualHash = await sha256Hex(bytes);
+      const expectedHash = body.file_hash_sha256.toLowerCase();
+      if (actualHash !== expectedHash) {
+        return c.json({ error: 'SHA-256 does not match the uploaded file' }, 400);
+      }
+
+      r2Key = `drivers/${id}/installer${ext}`;
+      await c.env.BUCKET.put(r2Key, bytes, {
+        httpMetadata: { contentType: ext === '.zip' ? 'application/zip' : 'application/octet-stream' },
+      });
+      uploaded = true;
+      fileUrl = `https://downloads.${c.req.header('host')}/object/${r2Key}`;
+
+      await c.env.DB.prepare(
+        `INSERT INTO drivers
+           (id, driver_name, version, category, os_version, file_url, r2_key,
+            file_size, file_hash_sha256, download_count, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+      )
+        .bind(
+          id,
+          body.driver_name,
+          body.version,
+          body.category,
+          body.os_version,
+          fileUrl,
+          r2Key,
+          bytes.byteLength,
+          actualHash,
+          body.is_active === false ? 0 : 1,
+          now,
+          now,
+        )
+        .run();
+
+      return c.json({ ok: true, id }, 201);
+    } catch (error) {
+      if (r2Key && uploaded) {
+        try {
+          await c.env.BUCKET.delete(r2Key);
+        } catch (cleanupError) {
+          const cleanupMessage = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+          console.error(JSON.stringify({ message: 'failed to clean up R2 object after driver upload failure', r2Key, error: cleanupMessage }));
+        }
+      }
+      if (error instanceof InstallerValidationError) {
+        return c.json({ error: error.message }, error.message === 'Invalid file size' ? 413 : 400);
+      }
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error(JSON.stringify({ message: 'driver upload failed', error: errorMessage }));
+      return c.json({ error: 'Driver upload failed' }, 500);
     }
-    const bytes = Uint8Array.from(atob(fileBase64), (ch) => ch.charCodeAt(0));
-    if (bytes.byteLength > MAX_FILE_BYTES) {
-      return c.json({ error: 'File too large (max 96 MiB)' }, 413);
-    }
-    const ext = fileBase64.startsWith('UEs') ? '.zip' : '.exe';
-    r2Key = `drivers/${id}/installer${ext}`;
-    await c.env.BUCKET.put(r2Key, bytes, {
-      httpMetadata: { contentType: ext === '.zip' ? 'application/zip' : 'application/octet-stream' },
-    });
-    fileUrl = `https://downloads.${c.req.header('host')}/object/${r2Key}`;
   }
 
   await c.env.DB.prepare(
@@ -430,8 +601,8 @@ app.post('/api/admin/drivers', async (c) => {
       body.os_version,
       fileUrl,
       r2Key,
-      fileBase64 ? Math.round(((fileBase64.length * 3) / 4)) : 0,
-      body.file_hash_sha256,
+      0,
+      body.file_hash_sha256.toLowerCase(),
       body.is_active === false ? 0 : 1,
       now,
       now,

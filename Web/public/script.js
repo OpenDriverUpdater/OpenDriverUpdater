@@ -142,7 +142,7 @@
                 if (entry.isIntersecting) {
                     scoreEl.dataset.animated = 'true';
                     let current = 0;
-                    const target = 92;
+                    const target = 55;
                     const step = target / 40;
                     const interval = setInterval(() => {
                         current += step;
@@ -150,7 +150,7 @@
                             current = target;
                             clearInterval(interval);
                         }
-                        scoreEl.innerHTML = `${Math.round(current)}<span>/100</span>`;
+                        scoreEl.innerHTML = `${Math.round(current)}<span>/55</span>`;
                     }, 25);
                     observer.unobserve(entry.target);
                 }

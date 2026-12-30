@@ -34,7 +34,8 @@
 	// Public config (non-secret). Secrets go via `wrangler secret put`.
 	"vars": {
 		"TEAM_DOMAIN": "crty-sec.cloudflareaccess.com",
-		"ACCESS_AUD": "197077beeef5c4232c2d60afb23c5aaaa657e23b8147374e9953639e4a025ddd"
+		"ACCESS_AUD": "197077beeef5c4232c2d60afb23c5aaaa657e23b8147374e9953639e4a025ddd",
+		"ADMIN_ORIGIN": "https://odu.crty-dev.com"
 	},
 	// Workers Logs + Traces
 	"observability": {

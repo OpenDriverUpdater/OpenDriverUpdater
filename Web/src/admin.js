@@ -146,6 +146,8 @@ import './admin.css';
         if (file) {
           b64 = await readFileAsBase64(file);
           headers['X-File-Base64'] = b64;
+          headers['X-File-Name'] = file.name;
+          if (file.type) headers['X-File-Type'] = file.type;
         }
         await api('/api/admin/drivers', {
           method: 'POST',
