@@ -86,11 +86,19 @@ html.motion-ready .m-trust:not(.m-done) .trust-card__level {
 }
 
 /* Reduced motion: style.css has no handling for it, so cover the existing animations too. */
+html[data-reduce-motion] { scroll-behavior: auto; }
+html[data-reduce-motion] :is(.snowfall, .m-glide) { display: none; }
+html[data-reduce-motion] :is(.reveal, .hero__terminal-line) { opacity: 1; transform: none; }
+html[data-reduce-motion] :is(.reveal, .hero__badge, .hero__title, .hero__subtitle, .hero__actions,
+  .hero__stats, .hero__badge-dot, .hero__terminal-line) {
+  animation: none;
+  transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .m-glide {
+  .snowfall, .m-glide {
     display: none;
   }
   .reveal {

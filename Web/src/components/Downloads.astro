@@ -1,0 +1,45 @@
+---
+const screenshot = '/img/desktop-devices.png';
+const releases = 'https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases';
+---
+
+<section class="cta-banner" id="downloads" aria-labelledby="downloads-title">
+    <div class="section__inner download-center">
+        <span class="section__label">Downloads</span>
+        <h2 class="section__title" id="downloads-title">Download OpenDriverUpdater</h2>
+        <p>Windows 10 or 11, 64-bit (x64). An administrator account is required to launch the app.</p>
+
+        <div class="release-info">
+            <p id="release-status" role="status">Use the Windows download options below or browse releases on GitHub.</p>
+            <p id="release-warning" class="release__warning" role="status" hidden></p>
+            <div class="release__options">
+                <article>
+                    <h3>Windows Setup</h3>
+                    <p>Run the installer and follow its prompts. Open the app from the Start menu.</p>
+                    <a id="download-setup" class="btn btn--primary" hidden>Download Setup (.exe)</a>
+                    <p id="setup-unavailable" hidden>Setup is unavailable for this release.</p>
+                </article>
+                <article>
+                    <h3>Windows Portable</h3>
+                    <p>Extract the entire ZIP and run <code>OpenDriverUpdater.exe</code> from the extracted folder.</p>
+                    <a id="download-portable" class="btn btn--ghost" hidden>Download Portable (.zip)</a>
+                    <p id="portable-unavailable" hidden>Portable is unavailable for this release.</p>
+                </article>
+            </div>
+            <details id="release-details" hidden>
+                <summary>Full release notes (original text)</summary>
+                <div id="release-notes" class="release__notes" dir="auto"></div>
+            </details>
+            <p><a id="release-page" class="release__link" href={releases}>Browse releases on GitHub</a></p>
+        </div>
+
+        <figure class="download-preview">
+            <a href={screenshot}>
+                <img src={screenshot} width="1908" height="1035"
+                    alt="OpenDriverUpdater’s Detected Devices screen with hardware vendors and installed driver versions"
+                    loading="lazy" decoding="async">
+            </a>
+            <figcaption>OpenDriverUpdater desktop app. Select <strong>Check for Updates</strong> to review available drivers. Select the screenshot to view it at full size.</figcaption>
+        </figure>
+    </div>
+</section>

@@ -28,11 +28,12 @@
   };
 
   var root = document.documentElement;
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var systemMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function reduce() { return systemMotion.matches || root.hasAttribute('data-reduce-motion'); }
   var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   // Reduced motion / unsupported browser: show everything, do nothing.
-  if (reduce || !('IntersectionObserver' in window) || !Element.prototype.animate) {
+  if (reduce() || !('IntersectionObserver' in window) || !Element.prototype.animate) {
     root.classList.remove('motion-pre');
     return;
   }
@@ -44,6 +45,19 @@
   var LINE_UP = [{ transform: 'translateY(112%)' }, { transform: 'translateY(0)' }];
   // Same trigger window script.js uses for .reveal, so M4/M5 start together with the existing fade-in
   var REVEAL_IO = { threshold: 0.12, rootMargin: '0px 0px -40px 0px' };
+  var running = new Set();
+  function animate(el, frames, options) {
+    if (reduce()) return;
+    var animation = el.animate(frames, options);
+    running.add(animation);
+    animation.finished.then(function () { running.delete(animation); }, function () { running.delete(animation); });
+  }
+  function stopReducedMotion() {
+    if (!reduce()) return;
+    running.forEach(function (animation) { animation.cancel(); });
+  }
+  systemMotion.addEventListener('change', stopReducedMotion);
+  document.getElementById('reduce-motion').addEventListener('change', stopReducedMotion);
 
   function q(sel, ctx) { return (ctx || document).querySelector(sel); }
   function qa(sel, ctx) { return Array.prototype.slice.call((ctx || document).querySelectorAll(sel)); }
@@ -54,7 +68,7 @@
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
         io.unobserve(entry.target);
-        cb(entry.target);
+        if (!reduce()) cb(entry.target);
       });
     }, opts);
     els.forEach(function (el) { io.observe(el); });
@@ -96,7 +110,7 @@
   function revealLines(titleEl, inners, baseDelay) {
     titleEl.classList.add('m-done'); // drops the CSS hidden state; the backwards fill keeps each line hidden until its turn
     inners.forEach(function (inner, i) {
-      inner.animate(LINE_UP, { duration: 800, delay: baseDelay + i * 90, easing: EASE_MASK, fill: 'backwards' });
+      animate(inner, LINE_UP, { duration: 800, delay: baseDelay + i * 90, easing: EASE_MASK, fill: 'backwards' });
     });
   }
 
@@ -110,7 +124,7 @@
 
   /* ───────────── M2: section titles ───────────── */
   function setupTitles() {
-    var titles = qa('.section__title, .cta-banner__content h2');
+    var titles = qa('.section__title');
     var store = new WeakMap();
     titles.forEach(function (t) { store.set(t, splitLines(t)); });
     once(titles, { rootMargin: '0px 0px -12% 0px' }, function (t) {
@@ -160,8 +174,8 @@
       s.classList.add('m-done');
       var num = q('.step__number', s);
       var line = q('.step__line', s);
-      if (num) num.animate([{ opacity: 0, scale: '0.82' }, { opacity: 1, scale: '1' }], { duration: 450, easing: EASE_POP, fill: 'backwards' });
-      if (line) line.animate([{ scale: '1 0' }, { scale: '1 1' }], { duration: 700, delay: 250, easing: EASE_OUT, fill: 'backwards' });
+      if (num) animate(num, [{ opacity: 0, scale: '0.82' }, { opacity: 1, scale: '1' }], { duration: 450, easing: EASE_POP, fill: 'backwards' });
+      if (line) animate(line, [{ scale: '1 0' }, { scale: '1 1' }], { duration: 700, delay: 250, easing: EASE_OUT, fill: 'backwards' });
     });
   }
 
@@ -180,7 +194,6 @@
     }
     var target = textNode ? parseInt(textNode.nodeValue, 10) : NaN; // real value from the HTML, never hardcoded
     var counting = textNode && !isNaN(target) && target > 0;
-    if (counting) textNode.nodeValue = '0';
 
     var rows = qa('.trust-card__row', card);
     var level = q('.trust-card__level', card);
@@ -192,7 +205,7 @@
 
       // 1) rows verify one by one
       rows.forEach(function (row, idx) {
-        row.animate(
+        animate(row,
           [{ opacity: 0, translate: '-10px 0' }, { opacity: 1, translate: '0 0' }],
           { duration: 400, delay: 250 + idx * 170, easing: EASE_OUT, fill: 'backwards' }
         );
@@ -203,6 +216,7 @@
         var begin = performance.now();
         var DELAY = 150, DURATION = 1100;
         (function tick(now) {
+          if (reduce()) { textNode.nodeValue = String(target); return; }
           var t = Math.min(1, Math.max(0, (now - begin - DELAY) / DURATION));
           textNode.nodeValue = String(Math.round(target * (1 - Math.pow(1 - t, 3))));
           if (t < 1) requestAnimationFrame(tick);
@@ -212,7 +226,7 @@
       // 3) level badge pops once the rows have landed
       var badgeAt = 250 + rows.length * 170;
       if (level) {
-        level.animate(
+        animate(level,
           [{ opacity: 0, scale: '0.7' }, { opacity: 1, scale: '1' }],
           { duration: 450, delay: badgeAt, easing: EASE_POP, fill: 'backwards' }
         );
@@ -220,7 +234,7 @@
 
       // 4) final "VERIFIED" gets one soft glow pulse
       if (verified) {
-        verified.animate(
+        animate(verified,
           [
             { textShadow: '0 0 0 transparent' },
             { textShadow: '0 0 14px currentColor', offset: 0.4 },

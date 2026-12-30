@@ -122,6 +122,37 @@ test('PE validation accepts PE32 and PE32+ and rejects unknown optional headers'
   assert.equal(isValidPortableExecutable(pe(0x999)), false);
 });
 
+test('release endpoint adds complete website notes without changing desktop response fields', async (t) => {
+  const repo = 'https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases';
+  const tag = 'v9.9.9-alpha';
+  const date = '2027-01-02T03:04:05Z';
+  const file = `OpenDriverUpdater-${tag}-win-x64-setup.exe`;
+  const checksum = `${'a'.repeat(64)}  ${file}`;
+  const notes = `Unsigned alpha.\n${'Full release details '.repeat(20)}Final note.`;
+  const asset = { name: file, size: 12345, browser_download_url: `${repo}/download/${tag}/${file}` };
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url === `${repo}.atom`) {
+      return new Response(`<entry><updated>${date}</updated><link href="${repo}/tag/${tag}"/><title>Test release</title></entry>`);
+    }
+    if (url === `${repo}/download/${tag}/SHA256SUMS.txt`) return new Response(checksum);
+    if (url === `https://api.github.com/repos/OpenDriverUpdater/OpenDriverUpdater/releases/tags/${tag}`) {
+      return Response.json({ body: notes, prerelease: true, assets: [asset] });
+    }
+    throw new Error(`Unexpected fetch: ${url}`);
+  });
+  const response = await app.fetch(new Request('https://odu.crty-dev.com/api/releases/latest'));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    tag_name: tag,
+    body: `Test release is available from the official OpenDriverUpdater release server.\n\nSHA256 checksums:\n${checksum}`,
+    release_notes: notes,
+    prerelease: true,
+    html_url: `${repo}/tag/${tag}`,
+    published_at: date,
+    assets: [asset],
+  });
+});
+
 test('multipart upload supports Unicode filenames and idempotency without header payloads', async () => {
   const archive = emptyZip(); const db = new MemoryD1(); const bucket = new MemoryR2();
   const key = 'retry-unicode-001';
