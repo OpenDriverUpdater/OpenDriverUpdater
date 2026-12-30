@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Privacy — OpenDriverUpdater</title>
-    <meta name="description" content="OpenDriverUpdater privacy policy: no telemetry, no analytics, no accounts. Your driver inventory stays on your device.">
+    <meta name="description" content="OpenDriverUpdater privacy policy: no desktop telemetry or accounts. Website analytics are disclosed separately.">
     <meta name="theme-color" content="#0a0e1a">
     <link rel="icon" href="/img/odu_favicon.ico" type="image/x-icon">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -106,48 +106,38 @@
         <div class="privacy__inner">
             <a class="privacy__back" href="/">&larr; Back to OpenDriverUpdater</a>
             <span class="privacy__label">Privacy</span>
-            <h1>We don't collect data.</h1>
-            <p><em>Last updated: 2026-11-06.</em> This page describes what OpenDriverUpdater does — and just as
-                importantly, does not do — on your computer.</p>
+            <h1>What the app sends, and when</h1>
+            <p>Last updated: 2026-12-29.</p>
+            <p>OpenDriverUpdater has no telemetry, analytics, advertising or accounts. It does use the network:</p>
 
-            <h2>No telemetry, no analytics</h2>
-            <p>The OpenDriverUpdater application contains neither telemetry, analytics, advertisement, nor account or
-                login functionality. The application does not send anything about you or your system to any of the
-                developers.</p>
-
-            <h2>Which network requests does the application make?</h2>
+            <h2>Network connections</h2>
             <ul>
-                <li><strong>Microsoft Update Catalog:</strong> when you search for driver updates, the application
-                    sends your device's Hardware IDs to Microsoft Update Catalog over an HTTPS request to find official
-                    driver packages. The Hardware IDs are necessary to identify your devices (e.g., <code>PCI\VEN_8086…</code>).
-                    Nothing is sent to us.</li>
-                <li><strong>Driver package download:</strong> only the driver package you explicitly approve is
-                    downloaded from Microsoft's source.</li>
-                <li>Vendor integrations for Intel, AMD and NVIDIA are under development; when they become effective,
-                    this page will be updated.</li>
-                <li><strong>GitHub API (sürüm kontrolü):</strong> uygulama, en son sürüm bilgisi için
-                    <code>https://api.github.com/repos/OpenDriverUpdater/OpenDriverUpdater/releases/latest</code>
-                    adresine bir GET isteği gönderir. Bu istek yalnızca sürüm etiketi, sürüm notları ve indirme bağlantısı
-                    içerir; kişisel veri veya donanım kimliği gönderilmez.</li>
+                <li><strong>Microsoft Update Catalog:</strong> when you search for drivers, hardware IDs of your
+                    devices are sent to Microsoft. Approved driver packages are downloaded from Microsoft.</li>
+                <li><strong>odu.crty-dev.com:</strong> the desktop app fetches the theme and announcements at startup
+                    and about once a minute while open. Like any web request, this reveals your IP address to the
+                    server. You can turn these requests off in Settings; that choice is stored locally and prevents
+                    both the startup and timer requests.</li>
+                <li><strong>Update check:</strong> only when you ask, the app requests the latest release from
+                    odu.crty-dev.com or the GitHub API.</li>
+                <li><strong>winget:</strong> the Software page uses Windows Package Manager and its sources to find
+                    and install application updates.</li>
+                <li><strong>Discord Rich Presence:</strong> off by default. If you turn it on, short activity texts
+                    (for example "Scanning hardware" or a device or update count) are shown on your Discord profile.</li>
+                <li><strong>ClamAV:</strong> optional scanning runs on your own computer.</li>
             </ul>
 
             <h2>Local data</h2>
-            <ul>
-                <li><strong>Settings:</strong> <code>%LocalAppData%\OpenDriverUpdater\settings.json</code> — your
-                    preferences, stored locally.</li>
-                <li><strong>Logs:</strong> <code>%LocalAppData%\OpenDriverUpdater\logs\odu-*.log</code> — a local log
-                    recording what the application did. It is not sent anywhere unless you send it yourself (for
-                    example, in a bug report).</li>
-                <li>We do not read, process, or upload these files in any way.</li>
-            </ul>
+            <p>Settings, logs and cached icons are stored under <strong>%LocalAppData%\OpenDriverUpdater</strong>.
+                The app does not upload these files.</p>
 
             <h2>The website</h2>
-            <p>This website is a static page; it does not use cookies, tracking pixels, or analytics tools.</p>
+            <p>This website uses Plausible, a cookie-free analytics service, and Cloudflare Browser Insights for
+                performance information. These website tools are separate from the desktop application; the
+                application does not include telemetry or analytics.</p>
 
-            <h2>Contact and license</h2>
-            <p>OpenDriverUpdater is MIT licensed. If you have questions, comments, or violations, open an issue at the
-                GitHub repository: <a href="https://github.com/OpenDriverUpdater/OpenDriverUpdater/issues"
-                    target="_blank" rel="noopener">github.com/OpenDriverUpdater/OpenDriverUpdater</a>.</p>
+            <h2>Contact</h2>
+            <p>Questions: <a href="https://github.com/OpenDriverUpdater/OpenDriverUpdater/issues">GitHub issues</a>.</p>
 
             <div class="privacy__footer">
                 <p>&copy; 2026 OpenDriverUpdater Contributors — MIT License.</p>

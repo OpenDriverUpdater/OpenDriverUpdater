@@ -22,11 +22,19 @@ export interface Env {
   ASSETS: Fetcher;
   TEAM_DOMAIN: string;
   ACCESS_AUD: string;
+  // Public, non-secret origin used to protect cookie-authenticated admin writes.
+  ADMIN_ORIGIN?: string;
   // Secrets — set via `wrangler secret put`:
   ADMIN_API_TOKEN: string;
 }
 
-const MAX_FILE_BYTES = 96 * 1024 * 1024; // 96 MiB safety cap (128 MiB isolate memory)
+const MAX_FILE_BYTES = 32 * 1024 * 1024; // 32 MiB buffered-upload cap
+const MAX_REQUEST_BODY_BYTES = MAX_FILE_BYTES + (512 * 1024);
+// New clients use multipart/form-data, so the binary payload stays in the
+// request body and never consumes the HTTP header budget. This smaller limit
+// is only for the legacy X-File-Base64 compatibility path.
+const MAX_LEGACY_BASE64_CHARS = Math.ceil((4 * 1024 * 1024) / 3) * 4;
+const ORPHAN_GRACE_MS = 60 * 60 * 1000;
 const DRIVER_CATEGORIES = ['GPU', 'AUDIO', 'NETWORK', 'CHIPSET', 'STORAGE', 'OTHER'] as const;
 const SITE_THEMES = ['midnight', 'snow', 'new-year', 'autumn', 'spring', 'summer'] as const;
 
@@ -46,6 +54,8 @@ const driverSchema = z.object({
   is_active: z.boolean().optional(),
 });
 
+const idempotencyKeySchema = z.string().trim().min(8).max(200).regex(/^[A-Za-z0-9._:-]+$/);
+
 const driverUpdateSchema = driverSchema.partial();
 
 const announcementSchema = z.object({
@@ -61,7 +71,7 @@ const siteSettingsSchema = z.object({
 // ---------------------------------------------------------------------------
 // App
 // ---------------------------------------------------------------------------
-const app = new Hono<{ Bindings: Env }>();
+export const app = new Hono<{ Bindings: Env }>();
 
 // API responses are created by Hono and can safely receive security headers.
 // Static Asset responses are supplied by Cloudflare with immutable Headers;
@@ -157,6 +167,293 @@ function b64urlToBytes(b64url: string): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(new ArrayBuffer(bin.length));
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
+}
+
+function readUint16LE(bytes: Uint8Array, offset: number): number {
+  return bytes[offset] | (bytes[offset + 1] << 8);
+}
+
+function readUint32LE(bytes: Uint8Array, offset: number): number {
+  return (
+    bytes[offset] |
+    (bytes[offset + 1] << 8) |
+    (bytes[offset + 2] << 16) |
+    (bytes[offset + 3] << 24)
+  ) >>> 0;
+}
+
+function hasBytes(bytes: Uint8Array, offset: number, length: number): boolean {
+  return offset >= 0 && length >= 0 && offset <= bytes.length - length;
+}
+
+export function isValidZip(bytes: Uint8Array): boolean {
+  // Local-file, empty-archive, and spanning signatures are accepted, but the
+  // end-of-central-directory record must also be present and in bounds.
+  if (bytes.length < 22 || !hasBytes(bytes, 0, 4)) return false;
+  const signature = readUint32LE(bytes, 0);
+  if (signature !== 0x04034b50 && signature !== 0x06054b50 && signature !== 0x08074b50) return false;
+
+  const minOffset = Math.max(0, bytes.length - 65_557);
+  for (let offset = bytes.length - 22; offset >= minOffset; offset--) {
+    if (readUint32LE(bytes, offset) !== 0x06054b50 || !hasBytes(bytes, offset, 22)) continue;
+    const commentLength = readUint16LE(bytes, offset + 20);
+    if (offset + 22 + commentLength !== bytes.length) continue;
+    const diskNumber = readUint16LE(bytes, offset + 4);
+    const centralDisk = readUint16LE(bytes, offset + 6);
+    const entriesOnDisk = readUint16LE(bytes, offset + 8);
+    const totalEntries = readUint16LE(bytes, offset + 10);
+    if (diskNumber !== 0 || centralDisk !== 0 || entriesOnDisk !== totalEntries) continue;
+    const centralDirectorySize = readUint32LE(bytes, offset + 12);
+    const centralDirectoryOffset = readUint32LE(bytes, offset + 16);
+    if (centralDirectoryOffset > offset || centralDirectorySize > offset - centralDirectoryOffset) continue;
+    if (centralDirectorySize === 0) {
+      if (totalEntries !== 0 || centralDirectoryOffset !== 0 || offset !== 0) continue;
+      return true;
+    }
+    if (totalEntries === 0 || centralDirectoryOffset + centralDirectorySize !== offset) continue;
+
+    let entryOffset = centralDirectoryOffset;
+    const end = centralDirectoryOffset + centralDirectorySize;
+    let entryCount = 0;
+    while (entryOffset < end && entryCount < totalEntries) {
+      if (!hasBytes(bytes, entryOffset, 46) || readUint32LE(bytes, entryOffset) !== 0x02014b50) break;
+      const nameLength = readUint16LE(bytes, entryOffset + 28);
+      const extraLength = readUint16LE(bytes, entryOffset + 30);
+      const commentLength = readUint16LE(bytes, entryOffset + 32);
+      const entryLength = 46 + nameLength + extraLength + commentLength;
+      if (entryLength > end - entryOffset || !hasBytes(bytes, entryOffset, entryLength)) break;
+      const localOffset = readUint32LE(bytes, entryOffset + 42);
+      if (!hasBytes(bytes, localOffset, 30) || readUint32LE(bytes, localOffset) !== 0x04034b50) break;
+      const localNameLength = readUint16LE(bytes, localOffset + 26);
+      const localExtraLength = readUint16LE(bytes, localOffset + 28);
+      if (!hasBytes(bytes, localOffset, 30 + localNameLength + localExtraLength)) break;
+      entryOffset += entryLength;
+      entryCount++;
+    }
+    return entryCount === totalEntries && entryOffset === end;
+  }
+  return false;
+}
+
+export function isValidPortableExecutable(bytes: Uint8Array): boolean {
+  if (!hasBytes(bytes, 0, 64) || bytes[0] !== 0x4d || bytes[1] !== 0x5a) return false;
+  const peOffset = readUint32LE(bytes, 0x3c);
+  if (!hasBytes(bytes, peOffset, 24) || readUint32LE(bytes, peOffset) !== 0x00004550) return false;
+
+  const sectionCount = readUint16LE(bytes, peOffset + 6);
+  const optionalHeaderSize = readUint16LE(bytes, peOffset + 20);
+  const optionalHeaderOffset = peOffset + 24;
+  if (sectionCount === 0 || optionalHeaderSize < 2 || !hasBytes(bytes, optionalHeaderOffset, optionalHeaderSize)) return false;
+
+  const optionalMagic = readUint16LE(bytes, optionalHeaderOffset);
+  const minimumOptionalHeaderSize = optionalMagic === 0x010b ? 0x60 : optionalMagic === 0x020b ? 0x70 : -1;
+  if (minimumOptionalHeaderSize < 0) return false;
+  if (optionalHeaderSize < minimumOptionalHeaderSize) return false;
+
+  const sectionTableOffset = optionalHeaderOffset + optionalHeaderSize;
+  return hasBytes(bytes, sectionTableOffset, sectionCount * 40);
+}
+
+class InstallerValidationError extends Error {}
+
+function decodeBase64File(value: string, legacy = false): Uint8Array {
+  const maxChars = legacy ? MAX_LEGACY_BASE64_CHARS : Math.ceil(MAX_FILE_BYTES / 3) * 4;
+  if (!value) throw new InstallerValidationError('Invalid base64 file payload');
+  if (value.length > maxChars) throw new InstallerValidationError('Invalid file size');
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) throw new InstallerValidationError('Invalid base64 file payload');
+  let decoded: string;
+  try {
+    decoded = atob(value);
+  } catch {
+    throw new InstallerValidationError('Invalid base64 file payload');
+  }
+  if (decoded.length === 0 || decoded.length > MAX_FILE_BYTES) throw new InstallerValidationError('Invalid file size');
+  return Uint8Array.from(decoded, (character) => character.charCodeAt(0));
+}
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes.buffer as ArrayBuffer);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+// This is a container/type sanity check only. It does not replace ClamAV or
+// Authenticode verification performed later by the desktop application.
+function detectInstallerExtension(bytes: Uint8Array): 'zip' | 'exe' | null {
+  if (isValidZip(bytes)) return 'zip';
+  if (isValidPortableExecutable(bytes)) return 'exe';
+  return null;
+}
+
+function validateInstaller(bytes: Uint8Array, fileName: string, claimedContentType?: string): '.zip' | '.exe' {
+  const extension = fileName.toLowerCase().match(/\.(zip|exe)$/)?.[1] ?? detectInstallerExtension(bytes);
+  if (!extension) throw new InstallerValidationError('Only valid .zip and .exe files are allowed');
+
+  const contentType = claimedContentType?.toLowerCase();
+  if (contentType) {
+    const allowedTypes = extension === 'zip'
+      ? ['application/zip', 'application/x-zip-compressed', 'application/octet-stream']
+      : ['application/vnd.microsoft.portable-executable', 'application/x-msdownload', 'application/octet-stream'];
+    if (!allowedTypes.includes(contentType)) throw new InstallerValidationError('File MIME type does not match the allowed type');
+  }
+
+  if (extension === 'zip' && isValidZip(bytes)) return '.zip';
+  if (extension === 'exe' && isValidPortableExecutable(bytes)) return '.exe';
+  throw new InstallerValidationError('File content does not match the declared installer type');
+}
+
+type CreateDriverRequest = {
+  metadata: unknown;
+  bytes?: Uint8Array;
+  fileName?: string;
+  contentType?: string;
+};
+
+async function readCreateDriverRequest(c: { req: { header: (name: string) => string | undefined; raw: Request } }): Promise<CreateDriverRequest> {
+  const contentType = c.req.header('Content-Type')?.toLowerCase() ?? '';
+  if (contentType.startsWith('multipart/form-data')) {
+    const form = await c.req.raw.formData();
+    const metadataRaw = form.get('metadata');
+    if (typeof metadataRaw !== 'string') throw new InstallerValidationError('Missing driver metadata');
+    const file = form.get('file');
+    if (!file || typeof file === 'string' || typeof (file as File).arrayBuffer !== 'function') {
+      return { metadata: JSON.parse(metadataRaw) };
+    }
+    const fileObject = file as File;
+    if (fileObject.size > MAX_FILE_BYTES) throw new InstallerValidationError('Invalid file size');
+    const bytes = new Uint8Array(await fileObject.arrayBuffer());
+    if (bytes.byteLength > MAX_FILE_BYTES) throw new InstallerValidationError('Invalid file size');
+    return { metadata: JSON.parse(metadataRaw), bytes, fileName: fileObject.name, contentType: fileObject.type };
+  }
+
+  const raw = await c.req.raw.json().catch(() => null) as Record<string, unknown> | null;
+  const legacyBase64 = c.req.header('X-File-Base64') ?? (typeof raw?.file_base64 === 'string' ? raw.file_base64 : undefined);
+  if (!legacyBase64) return { metadata: raw };
+  const bytes = decodeBase64File(legacyBase64, Boolean(c.req.header('X-File-Base64')));
+  const encodedName = c.req.header('X-File-Name-B64');
+  let fileName = c.req.header('X-File-Name') ?? (typeof raw?.file_name === 'string' ? raw.file_name : '');
+  if (!fileName && encodedName) {
+    try { fileName = new TextDecoder().decode(Uint8Array.from(atob(encodedName), (ch) => ch.charCodeAt(0))); } catch { fileName = ''; }
+  }
+  return {
+    metadata: raw,
+    bytes,
+    fileName,
+    contentType: c.req.header('X-File-Type') ?? (typeof raw?.file_type === 'string' ? raw.file_type : undefined),
+  };
+}
+
+function requestId(c: { req: { header: (name: string) => string | undefined } }): string {
+  return c.req.header('CF-Ray') ?? crypto.randomUUID();
+}
+
+async function recordCleanupFailure(env: Env, requestIdValue: string, r2Key: string, error: string): Promise<void> {
+  try {
+    await env.DB.prepare(
+      `INSERT INTO r2_cleanup_failures (r2_key, request_id, first_seen_at, last_seen_at, attempts, last_error)
+       VALUES (?, ?, ?, ?, 1, ?)
+       ON CONFLICT(r2_key) DO UPDATE SET last_seen_at = excluded.last_seen_at,
+       attempts = r2_cleanup_failures.attempts + 1, last_error = excluded.last_error, request_id = excluded.request_id`,
+    ).bind(r2Key, requestIdValue, Date.now(), Date.now(), error.slice(0, 500)).run();
+  } catch (recordError) {
+    console.error(JSON.stringify({ message: 'failed to persist R2 cleanup failure', request_id: requestIdValue, r2_key: r2Key, error: String(recordError) }));
+  }
+}
+
+async function acquireReconciliationLease(env: Env, now: number): Promise<string | null> {
+  const holder = crypto.randomUUID();
+  const expiresAt = now + 5 * 60 * 1000;
+  await env.DB.prepare(
+    `INSERT INTO reconciliation_leases (lease_name, holder, expires_at)
+     VALUES ('r2-reconciliation', ?, ?)
+     ON CONFLICT(lease_name) DO UPDATE SET holder = excluded.holder, expires_at = excluded.expires_at
+     WHERE reconciliation_leases.expires_at <= ?`,
+  ).bind(holder, expiresAt, now).run();
+  const lease = await env.DB.prepare(
+    `SELECT holder FROM reconciliation_leases WHERE lease_name = 'r2-reconciliation'`,
+  ).first<{ holder: string }>();
+  return lease?.holder === holder ? holder : null;
+}
+
+async function releaseReconciliationLease(env: Env, holder: string): Promise<void> {
+  await env.DB.prepare(
+    `DELETE FROM reconciliation_leases WHERE lease_name = 'r2-reconciliation' AND holder = ?`,
+  ).bind(holder).run();
+}
+
+export async function reconcileOrphanedR2(env: Env, now = Date.now()): Promise<number> {
+  const leaseHolder = await acquireReconciliationLease(env, now);
+  if (!leaseHolder) return 0;
+
+  try {
+    const [driverRows, intentRows] = await Promise.all([
+      env.DB.prepare('SELECT r2_key FROM drivers WHERE r2_key IS NOT NULL').all<{ r2_key: string }>(),
+      env.DB.prepare(
+        `SELECT id, r2_key, request_id, created_at, updated_at
+         FROM driver_upload_intents WHERE status = 'pending'`,
+      ).all<{ id: string; r2_key: string; request_id: string; created_at: number; updated_at: number }>(),
+    ]);
+    const activeKeys = new Set((driverRows.results ?? []).map((row) => row.r2_key));
+    const pendingIntents = intentRows.results ?? [];
+    const pendingKeys = new Set(pendingIntents.map((intent) => intent.r2_key));
+    const listedObjects = new Map<string, R2Object>();
+    let cursor: string | undefined;
+    do {
+      const page = await env.BUCKET.list({ prefix: 'drivers/', limit: 1000, include: ['customMetadata'], ...(cursor ? { cursor } : {}) });
+      for (const object of page.objects) listedObjects.set(object.key, object);
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+
+    let removed = 0;
+    for (const intent of pendingIntents) {
+      const object = listedObjects.get(intent.r2_key);
+      const objectUploadedAt = object?.customMetadata?.uploaded_at ? Number(object.customMetadata.uploaded_at) : object?.uploaded.getTime() ?? 0;
+      const ageStart = Math.max(intent.updated_at, Number.isFinite(objectUploadedAt) ? objectUploadedAt : 0);
+      if (now - ageStart < ORPHAN_GRACE_MS) continue;
+
+      if (activeKeys.has(intent.r2_key)) {
+        await env.DB.prepare(`UPDATE driver_upload_intents SET status = 'completed', updated_at = ? WHERE id = ?`)
+          .bind(now, intent.id).run();
+        continue;
+      }
+
+      if (object) {
+        try {
+          await env.BUCKET.delete(object.key);
+          removed++;
+        } catch (error) {
+          await recordCleanupFailure(env, intent.request_id, object.key, String(error));
+          continue;
+        }
+      }
+      await env.DB.prepare(
+        `UPDATE driver_upload_intents SET status = 'failed', updated_at = ?, last_error = ? WHERE id = ?`,
+      ).bind(now, object ? 'Expired orphan removed' : 'Expired intent without R2 object', intent.id).run();
+    }
+
+    for (const object of listedObjects.values()) {
+      if (activeKeys.has(object.key) || pendingKeys.has(object.key)) continue;
+      const uploadedAt = object.customMetadata?.uploaded_at ? Number(object.customMetadata.uploaded_at) : object.uploaded.getTime();
+      if (!Number.isFinite(uploadedAt) || now - uploadedAt < ORPHAN_GRACE_MS) continue;
+      try {
+        await env.BUCKET.delete(object.key);
+        removed++;
+      } catch (error) {
+        await recordCleanupFailure(env, crypto.randomUUID(), object.key, String(error));
+      }
+    }
+    return removed;
+  } finally {
+    await releaseReconciliationLease(env, leaseHolder);
+  }
+}
+
+function expectedAdminOrigin(origin: string | undefined, configuredOrigin: string | undefined): boolean {
+  if (!origin || origin === 'null' || !configuredOrigin) return false;
+  try {
+    return new URL(origin).origin === new URL(configuredOrigin).origin;
+  } catch {
+    return false;
+  }
 }
 
 /** Verify a Cloudflare Access JWT (RS256/ES256). Returns true when valid, unexpired, and audience matches. */
@@ -380,63 +677,131 @@ app.use('/api/admin/*', async (c, next) => {
   if (!rateLimit(clientIp(c), ADMIN_LIMIT)) {
     return c.json({ error: 'Rate limit exceeded' }, 429);
   }
+
+  const isStateChanging = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method);
+  const hasBearer = /^Bearer\s+.+$/i.test(c.req.header('Authorization') ?? '');
+  const hasAccessCookie = /(?:^|;\s*)CF_Authorization=([^;]+)/.test(c.req.header('Cookie') ?? '');
+  if (isStateChanging && hasAccessCookie && !hasBearer && !expectedAdminOrigin(c.req.header('Origin'), c.env.ADMIN_ORIGIN)) {
+    return c.json({ error: 'Origin not allowed for cookie-authenticated admin write' }, 403);
+  }
+
   const ok = await authorizeAdmin(c);
   if (!ok) return c.json({ error: 'Unauthorized' }, 401);
   await next();
 });
 
-// POST /api/admin/drivers — create driver (JSON metadata, optional R2 upload)
+// POST /api/admin/drivers — create driver (JSON metadata or multipart upload)
 app.post('/api/admin/drivers', async (c) => {
-  const parsed = driverSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) {
-    return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  const contentLength = Number(c.req.header('Content-Length'));
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BODY_BYTES) {
+    return c.json({ error: 'Invalid file size' }, 413);
   }
+
+  let request: CreateDriverRequest;
+  try {
+    request = await readCreateDriverRequest(c);
+  } catch (error) {
+    if (error instanceof InstallerValidationError) {
+      return c.json({ error: error.message }, error.message === 'Invalid file size' ? 413 : 400);
+    }
+    return c.json({ error: 'Invalid request body' }, 400);
+  }
+
+  const parsed = driverSchema.safeParse(request.metadata);
+  if (!parsed.success) return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   const body = parsed.data;
+  const idempotencyHeader = c.req.header('Idempotency-Key');
+  const idempotencyKey = idempotencyHeader ? idempotencyKeySchema.safeParse(idempotencyHeader).data : null;
+  if (idempotencyHeader && !idempotencyKey) return c.json({ error: 'Invalid Idempotency-Key' }, 400);
+  if (idempotencyKey) {
+    const existing = await c.env.DB.prepare('SELECT id, file_url FROM drivers WHERE idempotency_key = ?')
+      .bind(idempotencyKey).first<{ id: string; file_url: string }>();
+    if (existing) return c.json({ ok: true, id: existing.id, file_url: existing.file_url, replayed: true }, 200);
+  }
+
   const id = crypto.randomUUID();
   const now = Date.now();
-
+  const currentRequestId = requestId(c);
   let fileUrl = body.file_url ?? '';
   let r2Key: string | null = null;
 
-  // If an installer blob is provided, upload to R2 and compute the SHA-256.
-  const fileBase64 = c.req.header('X-File-Base64');
-  if (fileBase64) {
-    if (!body.file_hash_sha256) {
-      return c.json({ error: 'file_hash_sha256 is required when uploading a file' }, 400);
+  if (request.bytes) {
+    let uploaded = false;
+    let intentCreated = false;
+    try {
+      const bytes = request.bytes;
+      const ext = validateInstaller(bytes, request.fileName ?? '', request.contentType);
+      const actualHash = await sha256Hex(bytes);
+      if (actualHash !== body.file_hash_sha256.toLowerCase()) {
+        return c.json({ error: 'SHA-256 does not match the uploaded file' }, 400);
+      }
+
+      r2Key = `drivers/${id}/installer${ext}`;
+      await c.env.DB.prepare(
+        `INSERT INTO driver_upload_intents
+           (id, idempotency_key, driver_name, version, category, os_version, file_url, r2_key,
+            file_size, file_hash_sha256, is_active, request_id, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+      ).bind(
+        id, idempotencyKey, body.driver_name, body.version, body.category, body.os_version,
+        `https://downloads.${c.req.header('host')}/object/${r2Key}`, r2Key, bytes.byteLength,
+        actualHash, body.is_active === false ? 0 : 1, currentRequestId, now, now,
+      ).run();
+      intentCreated = true;
+
+      await c.env.BUCKET.put(r2Key, bytes, {
+        httpMetadata: { contentType: ext === '.zip' ? 'application/zip' : 'application/octet-stream' },
+        customMetadata: { request_id: currentRequestId, uploaded_at: String(now) },
+      });
+      uploaded = true;
+      fileUrl = `https://downloads.${c.req.header('host')}/object/${r2Key}`;
+
+      const insertDriver = c.env.DB.prepare(
+        `INSERT INTO drivers
+           (id, driver_name, version, category, os_version, file_url, r2_key,
+            file_size, file_hash_sha256, idempotency_key, download_count, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+      ).bind(
+        id, body.driver_name, body.version, body.category, body.os_version, fileUrl, r2Key,
+        bytes.byteLength, actualHash, idempotencyKey, body.is_active === false ? 0 : 1, now, now,
+      );
+      const completeIntent = c.env.DB.prepare(
+        `UPDATE driver_upload_intents SET status = 'completed', updated_at = ? WHERE id = ?`,
+      ).bind(now, id);
+      await c.env.DB.batch([insertDriver, completeIntent]);
+
+      return c.json({ ok: true, id }, 201);
+    } catch (error) {
+      if (r2Key && uploaded) {
+        try {
+          await c.env.BUCKET.delete(r2Key);
+        } catch (cleanupError) {
+          const cleanupMessage = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+          console.error(JSON.stringify({ message: 'failed to clean up R2 object after driver upload failure', request_id: currentRequestId, r2_key: r2Key, error: cleanupMessage }));
+          await recordCleanupFailure(c.env, currentRequestId, r2Key, cleanupMessage);
+        }
+      }
+      if (!intentCreated && r2Key) {
+        console.error(JSON.stringify({ message: 'upload intent was not created; R2 upload was not attempted', request_id: currentRequestId, r2_key: r2Key }));
+      }
+      if (error instanceof InstallerValidationError) {
+        return c.json({ error: error.message }, error.message === 'Invalid file size' ? 413 : 400);
+      }
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error(JSON.stringify({ message: 'driver upload failed', request_id: currentRequestId, r2_key: r2Key, error: errorMessage }));
+      return c.json({ error: 'Driver upload failed' }, 500);
     }
-    const bytes = Uint8Array.from(atob(fileBase64), (ch) => ch.charCodeAt(0));
-    if (bytes.byteLength > MAX_FILE_BYTES) {
-      return c.json({ error: 'File too large (max 96 MiB)' }, 413);
-    }
-    const ext = fileBase64.startsWith('UEs') ? '.zip' : '.exe';
-    r2Key = `drivers/${id}/installer${ext}`;
-    await c.env.BUCKET.put(r2Key, bytes, {
-      httpMetadata: { contentType: ext === '.zip' ? 'application/zip' : 'application/octet-stream' },
-    });
-    fileUrl = `https://downloads.${c.req.header('host')}/object/${r2Key}`;
   }
 
   await c.env.DB.prepare(
     `INSERT INTO drivers
        (id, driver_name, version, category, os_version, file_url, r2_key,
-        file_size, file_hash_sha256, download_count, is_active, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      body.driver_name,
-      body.version,
-      body.category,
-      body.os_version,
-      fileUrl,
-      r2Key,
-      fileBase64 ? Math.round(((fileBase64.length * 3) / 4)) : 0,
-      body.file_hash_sha256,
-      body.is_active === false ? 0 : 1,
-      now,
-      now,
-    )
-    .run();
+        file_size, file_hash_sha256, idempotency_key, download_count, is_active, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+  ).bind(
+    id, body.driver_name, body.version, body.category, body.os_version, fileUrl, r2Key,
+    0, body.file_hash_sha256.toLowerCase(), idempotencyKey, body.is_active === false ? 0 : 1, now, now,
+  ).run();
 
   return c.json({ ok: true, id }, 201);
 });
@@ -477,6 +842,12 @@ app.delete('/api/admin/drivers/:id', async (c) => {
   }
   await c.env.DB.prepare(`DELETE FROM drivers WHERE id = ?`).bind(id).run();
   return c.json({ ok: true });
+});
+
+// POST /api/admin/reconcile-r2 — repair stale R2 objects without touching active drivers
+app.post('/api/admin/reconcile-r2', async (c) => {
+  const removed = await reconcileOrphanedR2(c.env);
+  return c.json({ ok: true, removed });
 });
 
 // Admin announcements CRUD (kept minimal)
@@ -528,4 +899,7 @@ type DriverRow = {
 
 export default {
   fetch: app.fetch,
+  scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(reconcileOrphanedR2(env));
+  },
 } satisfies ExportedHandler<Env>;

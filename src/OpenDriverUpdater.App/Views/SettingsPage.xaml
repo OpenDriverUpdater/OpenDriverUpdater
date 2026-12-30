@@ -28,6 +28,13 @@
 				<ToggleSwitch Header="NVIDIA" IsOn="{Binding NvidiaEnabled, Mode=TwoWay}" />
 			</StackPanel>
 
+			<!-- Privacy -->
+			<StackPanel Spacing="8">
+				<TextBlock Text="Privacy" Style="{StaticResource SubtitleTextBlockStyle}" />
+				<ToggleSwitch Header="Discord Rich Presence" IsOn="{Binding DiscordRpcEnabled, Mode=TwoWay}" />
+				<ToggleSwitch Header="Online theme and announcements (odu.crty-dev.com)" IsOn="{Binding OnlineContentEnabled, Mode=TwoWay}" />
+			</StackPanel>
+
 			<!-- Cache -->
 			<StackPanel Spacing="8">
 				<TextBlock Text="Cache" Style="{StaticResource SubtitleTextBlockStyle}" />

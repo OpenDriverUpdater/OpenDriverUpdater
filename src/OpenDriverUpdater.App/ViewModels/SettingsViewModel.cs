@@ -14,10 +14,13 @@ public partial class SettingsViewModel : ObservableObject
 
     /// <summary>
     /// Discord Rich Presence (varlık durumu) etkin mi?
-    /// Varsayılan kapalı; ODU_DISCORD_APP_ID ayarlandığında açılebilir.
+    /// Varsayılan kapalı; kullanıcının seçimi ui.json içinde saklanır.
     /// </summary>
     [ObservableProperty]
     private bool _discordRpcEnabled;
+
+    [ObservableProperty]
+    private bool _onlineContentEnabled = true;
 
     [ObservableProperty]
     private string _theme = "Midnight";
@@ -33,14 +36,24 @@ public partial class SettingsViewModel : ObservableObject
     public SettingsViewModel()
     {
         // Uygulama başlangıcındaki durumu yansıt.
-        _discordRpcEnabled = App.DiscordPresence.IsEnabled;
+        _discordRpcEnabled = App.UiSettings.DiscordPresenceEnabled;
+        _onlineContentEnabled = App.UiSettings.OnlineContentEnabled;
         _theme = App.UiSettings.Theme;
         OnPropertyChanged(nameof(DiscordRpcEnabled));
     }
 
     partial void OnDiscordRpcEnabledChanged(bool value)
     {
+        if (!value) App.DiscordPresence.ClearPresence();
         App.DiscordPresence.IsEnabled = value;
+        App.UiSettings.DiscordPresenceEnabled = value;
+        App.UiSettings.Save();
+    }
+
+    partial void OnOnlineContentEnabledChanged(bool value)
+    {
+        App.UiSettings.OnlineContentEnabled = value;
+        App.UiSettings.Save();
     }
 
     partial void OnThemeChanged(string value)

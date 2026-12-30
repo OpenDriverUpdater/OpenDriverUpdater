@@ -10,7 +10,7 @@ namespace OpenDriverUpdater.Infrastructure.Presence;
 /// Windows üzerinde Discord istemcisiyle named pipe üzerinden iletişim kurar.
 /// Discord istemcisi yoksa veya uygulama kimliği yapılandırılmamışsa fail-safe olarak
 /// hiçbir işlem yapmaz. Gizlilik politikası gereği varsayılan olarak kapalıdır;
-/// yalnızca ODU_DISCORD_APP_ID ortam değişkeni ayarlandığında etkinleştirilir.
+/// kullanıcı Settings sayfasından etkinleştirirse çalışır.
 ///
 /// Gönderilen veri yalnızca "ne üzerinde çalışılıyor" türünde varlık durumu (presence)
 /// içerdir; donanım kimliği, sürüm numarası veya kişisel veri gönderilmez.
@@ -54,7 +54,7 @@ public sealed class DiscordPresenceService : IDiscordPresence, IDisposable
             {
                 try
                 {
-                    _client.Initialize();
+                    if (!_client.IsInitialized) _client.Initialize();
                     _enabled = true;
                 }
                 catch

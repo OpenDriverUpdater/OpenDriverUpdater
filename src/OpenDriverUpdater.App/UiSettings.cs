@@ -16,6 +16,8 @@ public sealed class UiSettings
     public int Version { get; set; } = 1;
     public double NavPaneLength { get; set; } = DefaultPaneLength;
     public string Theme { get; set; } = "Midnight";
+    public bool DiscordPresenceEnabled { get; set; }
+    public bool OnlineContentEnabled { get; set; } = true;
 
     private static readonly string FilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

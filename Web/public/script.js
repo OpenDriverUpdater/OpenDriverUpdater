@@ -142,15 +142,20 @@
                 if (entry.isIntersecting) {
                     scoreEl.dataset.animated = 'true';
                     let current = 0;
-                    const target = 92;
+                    const target = 55;
                     const step = target / 40;
+                    const valueNode = document.createTextNode('0');
+                    const suffix = document.createElement('span');
+                    suffix.className = 'trust-card__max';
+                    suffix.textContent = '/55';
+                    scoreEl.replaceChildren(valueNode, suffix);
                     const interval = setInterval(() => {
                         current += step;
                         if (current >= target) {
                             current = target;
                             clearInterval(interval);
                         }
-                        scoreEl.innerHTML = `${Math.round(current)}<span>/100</span>`;
+                        valueNode.nodeValue = `${Math.round(current)}`;
                     }, 25);
                     observer.unobserve(entry.target);
                 }

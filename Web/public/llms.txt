@@ -10,7 +10,7 @@
 
 ## Product
 
-OpenDriverUpdater scans Windows hardware, matches devices by Hardware ID, checks official driver sources, verifies trust signals, and lets the user approve installations. It does not use ads, telemetry, or forced bundled software.
+OpenDriverUpdater scans Windows hardware, matches devices by Hardware ID, checks official driver sources, verifies trust signals, and lets the user approve installations. The desktop application does not use ads, telemetry, or forced bundled software. The website may use disclosed privacy-friendly analytics.
 
 ## Security
 

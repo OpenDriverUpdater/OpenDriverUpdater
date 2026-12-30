@@ -40,7 +40,7 @@ public partial class App : Application
 
     /// <summary>
     /// Discord Developer Portal Application ID / Client ID.
-    /// Bu uygulama kimliği Discord Rich Presence'ı etkinleştirmek için gereklidir.
+    /// Bu uygulama kimliği, kullanıcı Discord Rich Presence'ı etkinleştirirse kullanılır.
     /// Gizli değildir; Discord bot/istemci kimliğidir.
     /// </summary>
     private const string DiscordApplicationId = "1568505926086955078";
@@ -56,6 +56,7 @@ public partial class App : Application
         InitializeServices();
         UiSettings = OpenDriverUpdater.App.UiSettings.Load();
         ApplyTheme(UiSettings.Theme);
+        DiscordPresence.IsEnabled = UiSettings.DiscordPresenceEnabled;
         await SyncSiteStateAsync();
 
         _window = new MainWindow();
@@ -115,15 +116,17 @@ public partial class App : Application
         AppUpdates = new GitHubUpdateService(httpClient, Logger);
         RegistryScanner = new OpenDriverUpdater.Infrastructure.Registry.WindowsRegistryHealthScanner(Logger);
 
-        // Discord Rich Presence — varsayılan olarak etkin (otomatik başlar, kapanınca kapanır).
+        // Discord Rich Presence: varsayılan kapalı, Settings sayfasından açılır.
         // İsteğe bağlı override: ODU_DISCORD_APP_ID ortam değişkeni.
         var discordAppId = Environment.GetEnvironmentVariable("ODU_DISCORD_APP_ID")
             ?? DiscordApplicationId;
-        DiscordPresence = new DiscordPresenceService(discordAppId, enabled: true);
+        DiscordPresence = new DiscordPresenceService(discordAppId, enabled: false);
     }
 
     public static async Task SyncSiteStateAsync()
     {
+        if (!UiSettings.OnlineContentEnabled) return;
+
         try
         {
             using var response = await ThemeClient.GetAsync("https://odu.crty-dev.com/api/site-settings");
