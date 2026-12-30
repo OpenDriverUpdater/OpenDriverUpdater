@@ -287,6 +287,14 @@ If you discover a security vulnerability, please do not disclose it in a public 
 
 The forum link is provided as a record of community discussion. It should not be interpreted as an endorsement, certification, or independent security audit.
 
+## Code signing policy
+
+OpenDriverUpdater plans to use free code signing from [SignPath.io](https://signpath.io/) with a certificate from the SignPath Foundation, subject to approval. This policy does not indicate that a specific release is signed.
+
+- Committers and reviewers: [contributors](https://github.com/OpenDriverUpdater/OpenDriverUpdater/graphs/contributors)
+- Approver: [@CRTYPUBG](https://github.com/CRTYPUBG)
+- [Privacy policy](https://odu.crty-dev.com/privacy)
+
 ## 📜 License
 
 OpenDriverUpdater is released under the [MIT License](LICENSE).
