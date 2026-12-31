@@ -1,0 +1,51 @@
+{
+  "$schema": "https://fundingjson.org/schema/v1.1.1.json",
+  "version": "v1.1.1",
+  "entity": {
+    "type": "individual",
+    "role": "maintainer",
+    "name": "CRTY DEV",
+    "email": "info@crty-dev.com",
+    "description": "Türkiye-based individual maintainer of OpenDriverUpdater, publishing under the name CRTY DEV.",
+    "webpageUrl": {
+      "url": "https://crty-dev.com/"
+    }
+  },
+  "projects": [
+    {
+      "guid": "opendriverupdater",
+      "name": "OpenDriverUpdater",
+      "description": "OpenDriverUpdater is a free, ad-free, MIT-licensed Windows driver management tool. It detects installed hardware and driver versions, looks up compatible driver candidates in the Microsoft Update Catalog, and lets users review and approve downloads and installations. The project provides a WinUI desktop app and an odu command-line interface.",
+      "webpageUrl": {
+        "url": "https://odu.crty-dev.com/"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/OpenDriverUpdater/OpenDriverUpdater"
+      },
+      "licenses": ["spdx:MIT"],
+      "tags": ["windows", "drivers", "hardware", "desktop", "cli"]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "open-collective",
+        "type": "payment-provider",
+        "address": "https://opencollective.com/opendriverupdater",
+        "description": "OpenDriverUpdater's public Open Collective funding page."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "annual-maintenance",
+        "status": "active",
+        "name": "Annual maintenance and release reliability",
+        "description": "Proposed budget for 12 months: USD 5,500 for maintainer time, bug fixes, dependency updates, and security maintenance; USD 2,500 for Windows compatibility, hardware coverage, and installer and portable regression testing; USD 1,200 for release automation, artifact verification, and code-signing readiness; USD 800 for the project website and user documentation. The application will remain free, ad-free, and available under the MIT license.",
+        "amount": 10000,
+        "currency": "USD",
+        "frequency": "yearly",
+        "channels": ["open-collective"]
+      }
+    ]
+  }
+}
