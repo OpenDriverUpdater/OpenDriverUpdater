@@ -14,11 +14,14 @@ public static class NativeDiscoveryProvider
         var environment = new Dictionary<string, string> { ["LC_ALL"] = "C", ["LANG"] = "C" };
         return Create(NativeDiscoveryPlatform.Current(), File.Exists,
             new SystemProcessRunner(new UTF8Encoding(false), environment, maxOutputChars: 65536, closeInput: true),
-            includeFirmware);
+            includeFirmware,
+            new SystemProcessRunner(new UTF8Encoding(false), environment, maxOutputChars: 65536, closeInput: true,
+                unsetEnvironment: PackageKitDiscovery.ProxyVariables), PackageKitDiscovery.IsSystemTool);
     }
 
     internal static IReadOnlyList<IUpdateDiscoveryProvider> Create(NativeDiscoveryPlatform platform,
-        Func<string, bool> exists, IProcessRunner runner, bool includeFirmware = false)
+        Func<string, bool> exists, IProcessRunner runner, bool includeFirmware = false, IProcessRunner? packageKitRunner = null,
+        Func<string, bool>? packageKitExists = null)
     {
         const string offline = "Uses existing local update metadata; results may be stale or incomplete.";
         const string linux = "Uses existing configured distribution package metadata (which can include third-party repositories); not a driver-matching result.";
@@ -76,6 +79,13 @@ public static class NativeDiscoveryProvider
                             "Unknown or unsupported distribution family. No package manager was guessed from PATH.");
                         break;
                 }
+                // Keep one primary system-package report. PackageKit is optional and
+                // detects the backend role at query time; --providers never launches it.
+                var pkcon = new[] { "/usr/bin/pkcon", "/bin/pkcon" }
+                    .FirstOrDefault(packageKitExists ?? exists);
+                if (pkcon is not null)
+                    providers[providers.Count - 1] = new PackageKitDiscovery(pkcon,
+                        providers[providers.Count - 1], packageKitRunner ?? runner);
                 if (includeFirmware)
                     Add("fwupd configured firmware metadata", UpdateDiscoveryKind.Firmware, Find("/usr/bin/fwupdmgr", "/bin/fwupdmgr"),
                         ["--json", "--no-metadata-check", "--no-unreported-check", "--no-reboot-check", "--no-remote-check", "get-updates"],
@@ -101,6 +111,9 @@ public static class NativeDiscoveryProvider
         Write-Output ('Driver updates in cached search: ' + $result.Updates.Count)
         foreach ($entry in $result.Updates) { Write-Output $entry.Title }
         """;
+
+    internal static string SafeText(string text) =>
+        new(text.Replace("\r\n", "\n").Replace('\r', '\n').Where(c => c is '\n' or '\t' || (!char.IsControl(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format)).ToArray());
 
     private sealed class CommandDiscovery(string name, UpdateDiscoveryKind kind, string? path,
         string[] args, string note, IProcessRunner runner, int[] extraSuccess, bool firmwareJson) : IUpdateDiscoveryProvider
@@ -149,9 +162,6 @@ public static class NativeDiscoveryProvider
                 return new(name, kind, UpdateDiscoveryStatus.Failed, "", note + " Native query could not run.");
             }
         }
-
-        private static string SafeText(string text) =>
-            new(text.Replace("\r\n", "\n").Replace('\r', '\n').Where(c => c is '\n' or '\t' || (!char.IsControl(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format)).ToArray());
 
         private static bool TryFirmwareSummary(string json, out string output)
         {

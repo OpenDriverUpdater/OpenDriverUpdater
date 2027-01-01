@@ -17,6 +17,7 @@ public sealed class SystemProcessRunner : IProcessRunner
     private readonly IReadOnlyDictionary<string, string>? _environment;
     private readonly int? _maxOutputChars;
     private readonly bool _closeInput;
+    private readonly IReadOnlyCollection<string>? _unsetEnvironment;
 
     /// <param name="outputEncoding">
     /// Encoding of the child's stdout/stderr. Null keeps the console default
@@ -24,13 +25,14 @@ public sealed class SystemProcessRunner : IProcessRunner
     /// </param>
     public SystemProcessRunner(Encoding? outputEncoding = null,
         IReadOnlyDictionary<string, string>? environment = null,
-        int? maxOutputChars = null, bool closeInput = false)
+        int? maxOutputChars = null, bool closeInput = false, IReadOnlyCollection<string>? unsetEnvironment = null)
     {
         if (maxOutputChars is <= 0) throw new ArgumentOutOfRangeException(nameof(maxOutputChars));
         _outputEncoding = outputEncoding;
         _environment = environment;
         _maxOutputChars = maxOutputChars;
         _closeInput = closeInput;
+        _unsetEnvironment = unsetEnvironment;
     }
 
     public async Task<ProcessRunResult> RunAsync(
@@ -50,6 +52,8 @@ public sealed class SystemProcessRunner : IProcessRunner
         startInfo.RedirectStandardInput = _closeInput;
         if (_environment is not null)
             foreach (var entry in _environment) startInfo.Environment[entry.Key] = entry.Value;
+        if (_unsetEnvironment is not null)
+            foreach (var key in _unsetEnvironment) startInfo.Environment.Remove(key);
 
         using var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException($"Failed to start process: {fileName}");
