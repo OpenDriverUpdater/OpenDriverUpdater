@@ -175,6 +175,7 @@ jobs:
         dotnet restore src/OpenDriverUpdater.Infrastructure/OpenDriverUpdater.Infrastructure.csproj -p:TargetFrameworks=net11.0
         dotnet restore src/OpenDriverUpdater.Cli/OpenDriverUpdater.Cli.csproj -p:TargetFrameworks=net11.0
         dotnet restore tests/OpenDriverUpdater.Core.Tests/OpenDriverUpdater.Core.Tests.csproj
+        dotnet restore tests/OpenDriverUpdater.Discovery.Tests/OpenDriverUpdater.Discovery.Tests.csproj -p:TargetFramework=net11.0 -p:TargetFrameworks=net11.0
     - name: Build Infrastructure (net11.0)
       run: dotnet build src/OpenDriverUpdater.Infrastructure/OpenDriverUpdater.Infrastructure.csproj -c Release -f net11.0 --no-restore
     - name: Build CLI (net11.0)
@@ -182,6 +183,8 @@ jobs:
     - name: Test Core
       # Platformdan bağımsız Core testleri Linux'ta da çalışır.
       run: dotnet test tests/OpenDriverUpdater.Core.Tests/OpenDriverUpdater.Core.Tests.csproj -c Release --no-restore --verbosity normal
+    - name: Test native discovery (mocked commands only)
+      run: dotnet test tests/OpenDriverUpdater.Discovery.Tests/OpenDriverUpdater.Discovery.Tests.csproj -c Release -p:TargetFramework=net11.0 -p:TargetFrameworks=net11.0 --no-restore --settings tests/OpenDriverUpdater.Discovery.Tests/NativeDiscovery.runsettings --verbosity normal
     - name: Publish CLI (Linux)
       run: |
         dotnet publish src/OpenDriverUpdater.Cli/OpenDriverUpdater.Cli.csproj -c Release -f net11.0 -r linux-x64 --self-contained true -p:PublishSingleFile=true -o ./publish/linux-cli

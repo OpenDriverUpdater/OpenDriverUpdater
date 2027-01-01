@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="OpenDriverUpdater.Infrastructure.Tests" />
+    <InternalsVisibleTo Include="OpenDriverUpdater.Discovery.Tests" />
   </ItemGroup>
  
   <ItemGroup>

@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenDriverUpdater.Core.Test
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenDriverUpdater.Infrastructure.Tests", "tests\OpenDriverUpdater.Infrastructure.Tests\OpenDriverUpdater.Infrastructure.Tests.csproj", "{02F98200-7EC8-46FE-9D02-CA526AD136E6}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenDriverUpdater.Discovery.Tests", "tests\OpenDriverUpdater.Discovery.Tests\OpenDriverUpdater.Discovery.Tests.csproj", "{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -101,6 +103,18 @@ Global
 		{02F98200-7EC8-46FE-9D02-CA526AD136E6}.Release|x64.Build.0 = Release|Any CPU
 		{02F98200-7EC8-46FE-9D02-CA526AD136E6}.Release|x86.ActiveCfg = Release|Any CPU
 		{02F98200-7EC8-46FE-9D02-CA526AD136E6}.Release|x86.Build.0 = Release|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Debug|x64.Build.0 = Debug|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Debug|x86.Build.0 = Debug|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Release|x64.ActiveCfg = Release|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Release|x64.Build.0 = Release|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Release|x86.ActiveCfg = Release|Any CPU
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -112,5 +126,6 @@ Global
 		{277D2915-E500-4F21-993D-67F822AA415E} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{16D4895D-0E42-476E-9A8E-ED951A2B6026} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{02F98200-7EC8-46FE-9D02-CA526AD136E6} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{A522B34C-48E1-4F55-8F7B-08C9B863CDCC} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

@@ -200,12 +200,26 @@ dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- scan
 | --- | --- |
 | `scan` | Scan the system for connected devices. |
 | `list-devices` | List detected hardware and device details. |
-| `check-updates` | Search for available driver updates. |
+| `check-updates` | Search for available driver updates (existing Windows hardware path). |
+| `discover-updates` | Read-only native update discovery on supported platforms; see [support matrix](docs/NATIVE-UPDATE-DISCOVERY.md). |
 | `download <id>` | Download a selected driver package. |
 | `install <path>` | Install a driver package using `pnputil`. |
 | `export-json` | Export scan results to JSON. |
 
 Run `--help` with the CLI to inspect the options available in your current build.
+
+### Experimental read-only native discovery
+
+The new CLI command does not change drivers, install packages, refresh Linux package caches, require winget, or invoke elevation. It uses the current platform's own tool and explicitly identifies the kind of result. This is a first cross-platform discovery step, not a cross-platform installer.
+
+```sh
+dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- discover-updates --providers
+dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- discover-updates
+# Optional Linux firmware metadata query:
+dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- discover-updates --firmware
+```
+
+See [native discovery safety, sources and supported families](docs/NATIVE-UPDATE-DISCOVERY.md). Existing Windows installers and winget app management remain unchanged. Cached results may be stale, incomplete or unavailable.
 
 ## 🔄 Continuous integration
 

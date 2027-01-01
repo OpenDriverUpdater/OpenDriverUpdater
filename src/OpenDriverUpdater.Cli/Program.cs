@@ -17,14 +17,15 @@ public static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        var rootCommand = new RootCommand("OpenDriverUpdater — Open-source Windows driver updater CLI")
+        var rootCommand = new RootCommand("OpenDriverUpdater — Open-source Windows driver updater and native update discovery CLI")
         {
             ScanCommand.Create(),
             ListDevicesCommand.Create(),
             CheckUpdatesCommand.Create(),
             DownloadCommand.Create(),
             InstallCommand.Create(),
-            ExportJsonCommand.Create()
+            ExportJsonCommand.Create(),
+            DiscoverUpdatesCommand.Create()
         };
 
         return await rootCommand.InvokeAsync(args);
