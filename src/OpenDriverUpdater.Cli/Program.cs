@@ -17,16 +17,20 @@ public static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        var rootCommand = new RootCommand("OpenDriverUpdater — Open-source Windows driver updater and native update discovery CLI")
+        var rootCommand = new RootCommand("OpenDriverUpdater — native read-only update discovery. " +
+            "Legacy Windows driver-management commands require the Windows-target build running on Windows.");
+#if WINDOWS
+        if (OperatingSystem.IsWindows())
         {
-            ScanCommand.Create(),
-            ListDevicesCommand.Create(),
-            CheckUpdatesCommand.Create(),
-            DownloadCommand.Create(),
-            InstallCommand.Create(),
-            ExportJsonCommand.Create(),
-            DiscoverUpdatesCommand.Create()
-        };
+            rootCommand.AddCommand(ScanCommand.Create());
+            rootCommand.AddCommand(ListDevicesCommand.Create());
+            rootCommand.AddCommand(CheckUpdatesCommand.Create());
+            rootCommand.AddCommand(DownloadCommand.Create());
+            rootCommand.AddCommand(InstallCommand.Create());
+            rootCommand.AddCommand(ExportJsonCommand.Create());
+        }
+#endif
+        rootCommand.AddCommand(DiscoverUpdatesCommand.Create());
 
         return await rootCommand.InvokeAsync(args);
     }

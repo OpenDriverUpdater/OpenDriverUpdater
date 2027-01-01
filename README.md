@@ -162,7 +162,7 @@ OpenDriverUpdater.sln
 - Visual Studio 2026 (18.12 or later) with the **Windows application development** workload for the WinUI 3 app.
 - Administrator privileges may be required for certain device and driver operations.
 
-The CLI and selected non-UI components are also built and tested on Linux in CI. Linux support does not mean the Windows driver installation features are available on Linux.
+The portable CLI and selected non-UI components target .NET 11 on Linux and macOS. CI coverage and release artifacts are not the same as native updater support; see the [platform verification matrix](docs/PLATFORM-VERIFICATION.md). Windows driver-management commands require the Windows-target CLI running on Windows.
 
 ## 🚀 Build and run
 
@@ -173,7 +173,7 @@ git clone https://github.com/OpenDriverUpdater/OpenDriverUpdater.git
 cd OpenDriverUpdater
 ```
 
-Build the solution and run tests:
+On Windows, build the full solution and run tests:
 
 ```powershell
 dotnet restore OpenDriverUpdater.sln
@@ -181,14 +181,16 @@ dotnet build OpenDriverUpdater.sln -c Release
 dotnet test OpenDriverUpdater.sln -c Release
 ```
 
-Run a CLI scan (the CLI targets both `net11.0-windows` and `net11.0`, so pick one with `-f`):
+On Linux/macOS, use the portable-only build and test script instead of the WinUI solution: `bash scripts/verify-portable-cli.sh`.
+
+Run the CLI with the target appropriate to the operating system (Windows hardware scan, or portable native-discovery capability display):
 
 ```powershell
 # Windows (full hardware scanning via WMI)
 dotnet run --project src/OpenDriverUpdater.Cli -f net11.0-windows -- scan
 
-# Linux / cross-platform build
-dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- scan
+# Linux/macOS: read-only capability listing (no native commands)
+dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -p:TargetFrameworks=net11.0 -- discover-updates --providers
 ```
 
 > [!IMPORTANT]
@@ -198,13 +200,13 @@ dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- scan
 
 | Command | Description |
 | --- | --- |
-| `scan` | Scan the system for connected devices. |
-| `list-devices` | List detected hardware and device details. |
-| `check-updates` | Search for available driver updates (existing Windows hardware path). |
+| `scan` | Windows-target only: scan connected devices via WMI. |
+| `list-devices` | Windows-target only: list detected hardware and device details. |
+| `check-updates` | Windows-target only: search for available driver updates. |
 | `discover-updates` | Read-only native update discovery on supported platforms; see [support matrix](docs/NATIVE-UPDATE-DISCOVERY.md). |
-| `download <id>` | Download a selected driver package. |
-| `install <path>` | Install a driver package using `pnputil`. |
-| `export-json` | Export scan results to JSON. |
+| `download <id>` | Windows-target only: download a selected driver package. |
+| `install <path>` | Windows-target only: install a driver package using `pnputil`. |
+| `export-json` | Windows-target only: export scan results to JSON. |
 
 Run `--help` with the CLI to inspect the options available in your current build.
 
@@ -213,10 +215,10 @@ Run `--help` with the CLI to inspect the options available in your current build
 The new CLI command does not change drivers, install packages, explicitly refresh Linux package caches, require winget, or invoke elevation. On Linux, existing PackageKit is preferred when its backend advertises update discovery; configured backends may still contact metadata sources, with the distro-native read-only fallback used only when the common provider is unavailable or unsupported. On macOS, Apple Software Update remains the native discovery path; the capability-only display can detect standard Homebrew paths but never executes Homebrew, which may bootstrap dependencies even for a query. It uses the current platform's own tool and explicitly identifies the kind of result. This is a first cross-platform discovery step, not a cross-platform installer.
 
 ```sh
-dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- discover-updates --providers
-dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- discover-updates
+dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -p:TargetFrameworks=net11.0 -- discover-updates --providers
+dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -p:TargetFrameworks=net11.0 -- discover-updates
 # Optional Linux firmware metadata query:
-dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- discover-updates --firmware
+dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -p:TargetFrameworks=net11.0 -- discover-updates --firmware
 ```
 
 See [native discovery safety, sources and supported families](docs/NATIVE-UPDATE-DISCOVERY.md). Existing Windows driver installers remain unchanged. The Windows Software page keeps WinGet primary, with an [inventory-only fallback when WinGet is absent](docs/WINDOWS-SOFTWARE-INVENTORY.md). Cached results may be stale, incomplete or unavailable.
@@ -225,11 +227,12 @@ See [native discovery safety, sources and supported families](docs/NATIVE-UPDATE
 
 GitHub Actions runs the repository's **Cross-Platform Build & Test** workflow:
 
-- **Windows:** restores and builds the solution, runs tests, and publishes the Windows application artifact.
-- **Linux:** builds the supported cross-platform projects, runs core tests, and publishes the Linux CLI artifact.
-- **Pull requests and pushes to `main`:** trigger automated build and test checks.
+- **Windows:** retains solution build/test (including WinGet tests), Windows application and installer artifact steps, and adds a capability-only CLI smoke check.
+- **Linux x64:** builds/tests the portable CLI, boots the exact self-contained glibc release executable in isolation, and uploads it with native libraries bundled.
+- **macOS 15 Apple Silicon:** a standard public-repository CI job is configured to build/test the portable CLI and check capability-only startup; a green macOS run is required to establish runtime evidence. No macOS release artifact or native update query.
+- **Pull requests and pushes to `main`:** trigger automated checks. The existing tagged release job packages Windows and Linux x64 artifacts only; macOS checks do not change the release asset list.
 
-The release-publishing job is intentionally disabled until release signing and distribution requirements are fully configured. Published releases are available on the [Releases page](https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases).
+See [platform verification, limitations and reproducible capability startup measurements](docs/PLATFORM-VERIFICATION.md). Published releases are available on the [Releases page](https://github.com/OpenDriverUpdater/OpenDriverUpdater/releases).
 
 [![Build and test workflow](https://img.shields.io/github/actions/workflow/status/OpenDriverUpdater/OpenDriverUpdater/build.yml?branch=main&label=Build%20%26%20Test&style=flat-square)](https://github.com/OpenDriverUpdater/OpenDriverUpdater/actions/workflows/build.yml)
 

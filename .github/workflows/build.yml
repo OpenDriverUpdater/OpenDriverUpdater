@@ -65,6 +65,19 @@ jobs:
     - name: Test
       # Test başarısızlığı job'u ve dolayısıyla release bağımlılığını durdurur.
       run: dotnet test OpenDriverUpdater.sln -c Release --no-build --verbosity normal
+    - name: Verify Windows CLI capability and command surface (no native query)
+      shell: pwsh
+      run: |
+        $cli = 'src/OpenDriverUpdater.Cli/bin/Release/net11.0-windows/odu.dll'
+        $help = & dotnet $cli --help
+        if ($LASTEXITCODE -ne 0) { throw "Windows CLI help failed" }
+        if (($help -join "`n") -notmatch '(?m)^\s+scan(?:\s|$)' -or ($help -join "`n") -notmatch '(?m)^\s+install(?:\s|$)') {
+          throw "Windows CLI driver commands missing"
+        }
+        $capabilities = & dotnet $cli discover-updates --providers
+        if ($LASTEXITCODE -ne 0) { throw "Windows CLI capability check failed" }
+        $capabilities
+        if (($capabilities -join "`n") -notmatch 'Windows Update Agent.*\[Driver\]') { throw "Windows provider missing" }
     - name: Publish App (Windows)
       run: |
         # WinUI 3 is more reliable as a self-contained portable folder than as
@@ -166,33 +179,36 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 11.0.x
-    - name: Restore Linux-buildable projects
-      # WinUI App ve net11.0-windows hedefli Infrastructure.Tests Linux'ta
-      # derlenmez; bilinçli olarak solution yerine tek tek projeler restore edilir.
-      # Multi-target projelerde yalnızca net11.0 hedefi restore edilir.
+    - name: Build, test and verify portable CLI (capability only)
+      run: bash scripts/verify-portable-cli.sh
+    - name: Publish standalone CLI (Linux x64)
       run: |
-        dotnet restore src/OpenDriverUpdater.Core/OpenDriverUpdater.Core.csproj
-        dotnet restore src/OpenDriverUpdater.Infrastructure/OpenDriverUpdater.Infrastructure.csproj -p:TargetFrameworks=net11.0
-        dotnet restore src/OpenDriverUpdater.Cli/OpenDriverUpdater.Cli.csproj -p:TargetFrameworks=net11.0
-        dotnet restore tests/OpenDriverUpdater.Core.Tests/OpenDriverUpdater.Core.Tests.csproj
-        dotnet restore tests/OpenDriverUpdater.Discovery.Tests/OpenDriverUpdater.Discovery.Tests.csproj -p:TargetFramework=net11.0 -p:TargetFrameworks=net11.0
-    - name: Build Infrastructure (net11.0)
-      run: dotnet build src/OpenDriverUpdater.Infrastructure/OpenDriverUpdater.Infrastructure.csproj -c Release -f net11.0 --no-restore
-    - name: Build CLI (net11.0)
-      run: dotnet build src/OpenDriverUpdater.Cli/OpenDriverUpdater.Cli.csproj -c Release -f net11.0 --no-restore
-    - name: Test Core
-      # Platformdan bağımsız Core testleri Linux'ta da çalışır.
-      run: dotnet test tests/OpenDriverUpdater.Core.Tests/OpenDriverUpdater.Core.Tests.csproj -c Release --no-restore --verbosity normal
-    - name: Test native discovery (mocked commands only)
-      run: dotnet test tests/OpenDriverUpdater.Discovery.Tests/OpenDriverUpdater.Discovery.Tests.csproj -c Release -p:TargetFramework=net11.0 -p:TargetFrameworks=net11.0 --no-restore --settings tests/OpenDriverUpdater.Discovery.Tests/NativeDiscovery.runsettings --verbosity normal
-    - name: Publish CLI (Linux)
-      run: |
-        dotnet publish src/OpenDriverUpdater.Cli/OpenDriverUpdater.Cli.csproj -c Release -f net11.0 -r linux-x64 --self-contained true -p:PublishSingleFile=true -o ./publish/linux-cli
+        dotnet publish src/OpenDriverUpdater.Cli/OpenDriverUpdater.Cli.csproj -c Release -f net11.0 -p:TargetFrameworks=net11.0 -r linux-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o ./publish/linux-cli
+    - name: Boot exactly the standalone Linux release file (capability only)
+      run: bash scripts/verify-linux-cli-artifact.sh ./publish/linux-cli/odu
     - name: Upload Linux CLI Artifact
       uses: actions/upload-artifact@v4
       with:
         name: OpenDriverUpdater-Linux
         path: ./publish/linux-cli/odu
+        if-no-files-found: error
+
+  build_macos:
+    name: Build & Test (macOS 15 arm64 CLI)
+    # Standard public-repository runner only; no paid/private runner usage.
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 11.0.x
+    - name: Check runner architecture
+      run: test "$(uname -m)" = arm64
+    - name: Build, test and verify portable CLI (capability only)
+      run: bash scripts/verify-portable-cli.sh
 
   # Release yalnızca "v*" tag push'unda ve tüm build/test job'ları yeşilse çalışır.
   # Örnek: git tag v0.1.0 && git push origin v0.1.0
