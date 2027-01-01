@@ -112,7 +112,7 @@ public partial class App : Application
         MetadataStore = new OpenDriverUpdater.Infrastructure.Storage.SqliteMetadataStore(dbPath, Logger);
         DownloadManager = new HttpDownloadManager(downloadClient, Logger);
         Installer = new OpenDriverUpdater.Infrastructure.Install.PnpUtilInstaller(Logger);
-        SoftwareUpdates = new WingetSoftwareUpdateService(Logger);
+        SoftwareUpdates = new WindowsSoftwareUpdateService(Logger);
         AppUpdates = new GitHubUpdateService(httpClient, Logger);
         RegistryScanner = new OpenDriverUpdater.Infrastructure.Registry.WindowsRegistryHealthScanner(Logger);
 

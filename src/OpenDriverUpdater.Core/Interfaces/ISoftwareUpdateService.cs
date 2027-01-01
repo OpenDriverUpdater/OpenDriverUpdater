@@ -3,7 +3,7 @@ using OpenDriverUpdater.Core.Models;
 namespace OpenDriverUpdater.Core.Interfaces;
 
 /// <summary>
-/// Lists installed applications and updates them (implemented with winget).
+/// Lists installed applications and updates them where the selected provider supports updates.
 /// </summary>
 public interface ISoftwareUpdateService
 {
@@ -14,6 +14,14 @@ public interface ISoftwareUpdateService
     Task<IReadOnlyList<InstalledApp>> GetInstalledAppsAsync(
         bool refreshSources,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Lists applications with the provider capability for this particular result.
+    /// The default preserves the historically WinGet-only interface contract for existing implementations.
+    /// </summary>
+    async Task<SoftwareInventorySnapshot> GetInventoryAsync(
+        bool refreshSources,
+        CancellationToken cancellationToken = default) =>
+        new(await GetInstalledAppsAsync(refreshSources, cancellationToken).ConfigureAwait(false), SoftwareInventoryBackend.Winget);
 
     /// <summary>Updates one application to its latest available version.</summary>
     Task<SoftwareUpdateResult> UpdateAsync(

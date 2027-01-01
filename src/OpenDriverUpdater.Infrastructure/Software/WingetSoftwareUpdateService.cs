@@ -1,4 +1,5 @@
 using System.Text;
+using System.ComponentModel;
 using OpenDriverUpdater.Core.Interfaces;
 using OpenDriverUpdater.Core.Models;
 using OpenDriverUpdater.Core.Software;
@@ -46,6 +47,10 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
         _resolveWinget = resolveWinget ?? throw new ArgumentNullException(nameof(resolveWinget));
     }
 
+    public async Task<SoftwareInventorySnapshot> GetInventoryAsync(
+        bool refreshSources, CancellationToken cancellationToken = default) =>
+        new(await GetInstalledAppsAsync(refreshSources, cancellationToken).ConfigureAwait(false), SoftwareInventoryBackend.Winget);
+
     public async Task<IReadOnlyList<InstalledApp>> GetInstalledAppsAsync(
         bool refreshSources,
         CancellationToken cancellationToken = default)
@@ -74,8 +79,16 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
             }
 
             _logger.Info("Listing installed applications with winget");
-            var result = await _runner.RunAsync(winget, ["list", .. NonInteractive],
-                ListTimeout, cancellationToken).ConfigureAwait(false);
+            ProcessRunResult result;
+            try
+            {
+                result = await _runner.RunAsync(winget, ["list", .. NonInteractive],
+                    ListTimeout, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode is 2 or 3)
+            {
+                throw new WingetExecutableUnavailableException(ex);
+            }
 
             var apps = WingetTableParser.Parse(result.StdOut).ToList();
 
@@ -413,3 +426,6 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
     }
 #endif
 }
+
+internal sealed class WingetExecutableUnavailableException(Win32Exception inner)
+    : InvalidOperationException("WinGet executable could not be launched because it was not found.", inner);

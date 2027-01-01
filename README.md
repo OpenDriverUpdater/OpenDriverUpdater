@@ -219,7 +219,7 @@ dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- discover-updates
 dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- discover-updates --firmware
 ```
 
-See [native discovery safety, sources and supported families](docs/NATIVE-UPDATE-DISCOVERY.md). Existing Windows installers and winget app management remain unchanged. Cached results may be stale, incomplete or unavailable.
+See [native discovery safety, sources and supported families](docs/NATIVE-UPDATE-DISCOVERY.md). Existing Windows driver installers remain unchanged. The Windows Software page keeps WinGet primary, with an [inventory-only fallback when WinGet is absent](docs/WINDOWS-SOFTWARE-INVENTORY.md). Cached results may be stale, incomplete or unavailable.
 
 ## 🔄 Continuous integration
 

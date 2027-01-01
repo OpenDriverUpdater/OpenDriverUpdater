@@ -1,7 +1,7 @@
 namespace OpenDriverUpdater.Core.Models;
 
 /// <summary>
-/// An application installed on the PC, as reported by winget (Windows Package Manager).
+/// An application reported by WinGet or a read-only Windows program inventory.
 /// </summary>
 public sealed class InstalledApp
 {
@@ -21,10 +21,13 @@ public sealed class InstalledApp
     /// <summary>Associated app icon path when the operating system exposes one.</summary>
     public string? LogoPath { get; set; }
 
-    /// <summary>winget knows where this app comes from, so it can tell whether it's up to date.</summary>
-    public bool IsTracked => !string.IsNullOrWhiteSpace(Source);
+    /// <summary>Inventory-only entries have no verified update source and cannot be upgraded.</summary>
+    public bool InventoryOnly { get; init; }
 
-    public bool HasUpdate => !string.IsNullOrWhiteSpace(AvailableVersion);
+    /// <summary>winget knows where this app comes from, so it can tell whether it's up to date.</summary>
+    public bool IsTracked => !InventoryOnly && !string.IsNullOrWhiteSpace(Source);
+
+    public bool HasUpdate => !InventoryOnly && !string.IsNullOrWhiteSpace(AvailableVersion);
 
     /// <summary>winget shortened the ID to fit its table (ends with an ellipsis).</summary>
     public bool IsIdTruncated => WingetTextUtil.IsTruncated(Id);
