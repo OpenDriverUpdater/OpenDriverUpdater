@@ -210,7 +210,7 @@ Run `--help` with the CLI to inspect the options available in your current build
 
 ### Experimental read-only native discovery
 
-The new CLI command does not change drivers, install packages, explicitly refresh Linux package caches, require winget, or invoke elevation. On Linux, existing PackageKit is preferred when its backend advertises update discovery; configured backends may still contact metadata sources, with the distro-native read-only fallback used only when the common provider is unavailable or unsupported. It uses the current platform's own tool and explicitly identifies the kind of result. This is a first cross-platform discovery step, not a cross-platform installer.
+The new CLI command does not change drivers, install packages, explicitly refresh Linux package caches, require winget, or invoke elevation. On Linux, existing PackageKit is preferred when its backend advertises update discovery; configured backends may still contact metadata sources, with the distro-native read-only fallback used only when the common provider is unavailable or unsupported. On macOS, Apple Software Update remains the native discovery path; the capability-only display can detect standard Homebrew paths but never executes Homebrew, which may bootstrap dependencies even for a query. It uses the current platform's own tool and explicitly identifies the kind of result. This is a first cross-platform discovery step, not a cross-platform installer.
 
 ```sh
 dotnet run --project src/OpenDriverUpdater.Cli -f net11.0 -- discover-updates --providers

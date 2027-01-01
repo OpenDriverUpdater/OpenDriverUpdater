@@ -44,7 +44,7 @@ public static class NativeDiscoveryProvider
                 break;
             case DiscoveryOs.MacOS:
                 Add("Apple Software Update", UpdateDiscoveryKind.AppleSystem, Find("/usr/sbin/softwareupdate"),
-                    ["--list"], "Apple-compatible system/software updates; may use the network for metadata. Firmware may be bundled with macOS. No separate driver matching.");
+                    ["--list"], "Apple-compatible system/software updates; may use the network for metadata. Firmware may be bundled with macOS. No separate driver matching. App Store and third-party managed software updates are outside this report.");
                 break;
             case DiscoveryOs.Linux:
                 switch (platform.Family)

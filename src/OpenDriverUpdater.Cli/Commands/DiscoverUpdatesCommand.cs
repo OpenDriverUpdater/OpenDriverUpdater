@@ -11,7 +11,7 @@ public static class DiscoverUpdatesCommand
     {
         var command = new Command("discover-updates", "Report native OS/driver update discovery without installing or downloading packages");
         var firmware = new Option<bool>("--firmware", "Also query existing Linux fwupd firmware metadata when available");
-        var providersOnly = new Option<bool>("--providers", "Show the selected providers without running any native command");
+        var providersOnly = new Option<bool>("--providers", "Show selected providers and macOS Homebrew presence without running any native command");
         command.AddOption(firmware);
         command.AddOption(providersOnly);
         command.SetHandler(async (InvocationContext context) =>
@@ -20,6 +20,8 @@ public static class DiscoverUpdatesCommand
             if (context.ParseResult.GetValueForOption(providersOnly))
             {
                 foreach (var provider in providers) Console.WriteLine($"{provider.Name} [{provider.Kind}] — {(provider.IsAvailable ? "available" : "unavailable")}");
+                if (MacHomebrewCapability.Describe() is { } homebrew)
+                    Console.WriteLine(homebrew);
                 return;
             }
             Console.WriteLine("Read-only native discovery. No package installation, download or driver modification.");
