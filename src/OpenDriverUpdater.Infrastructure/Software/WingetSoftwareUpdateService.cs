@@ -71,6 +71,10 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
                     if (src.ExitCode != 0)
                         _logger.Warn("winget source update exited with {Code}: {Msg}", src.ExitCode, LastMessage(src));
                 }
+                catch (Win32Exception ex) when (ex.NativeErrorCode is 2 or 3)
+                {
+                    throw new WingetExecutableUnavailableException(ex);
+                }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     // Stale sources still give a usable answer.
@@ -171,8 +175,7 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
     }
 
     private string RequireWinget() =>
-        _resolveWinget() ?? throw new InvalidOperationException(
-            "winget (Windows Package Manager) wasn't found. Install or update \"App Installer\" from the Microsoft Store, then try again.");
+        _resolveWinget() ?? throw new WingetExecutableUnavailableException();
 
     /// <summary>Last line of winget output that is an actual message (not a progress bar or spinner).</summary>
     internal static string LastMessage(ProcessRunResult result)
@@ -427,5 +430,6 @@ public sealed class WingetSoftwareUpdateService : ISoftwareUpdateService
 #endif
 }
 
-internal sealed class WingetExecutableUnavailableException(Win32Exception inner)
-    : InvalidOperationException("WinGet executable could not be launched because it was not found.", inner);
+internal sealed class WingetExecutableUnavailableException(Win32Exception? inner = null)
+    : InvalidOperationException(
+        "winget (Windows Package Manager) wasn't found. Install or update \"App Installer\" from the Microsoft Store, then try again.", inner);

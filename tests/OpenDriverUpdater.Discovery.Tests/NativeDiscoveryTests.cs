@@ -104,6 +104,45 @@ public sealed class NativeDiscoveryTests
         }
     }
 
+    [Theory]
+    [InlineData(0, "", "Warning: cache unavailable")]
+    [InlineData(100, "Synthetic package update", "Error: incomplete repository query")]
+    public async Task AcceptedPackageExitWithDiagnosticsIsPartial(int code, string stdout, string stderr)
+    {
+        var platform = new NativeDiscoveryPlatform(DiscoveryOs.Linux, LinuxFamily.Fedora, "");
+        var provider = Assert.Single(NativeDiscoveryProvider.Create(platform,
+            p => p == "/usr/bin/dnf", new FakeRunner(new(code, stdout, stderr))));
+        var result = await provider.DiscoverAsync();
+        Assert.Equal(UpdateDiscoveryStatus.Partial, result.Status);
+        Assert.Empty(result.Output);
+        Assert.Contains("no update conclusion", result.Note);
+    }
+
+    [Theory]
+    [InlineData(2, "")]
+    [InlineData(0, "{\"Devices\":[]}")]
+    public async Task FirmwareWithDiagnosticsNeverReportsNoAction(int code, string stdout)
+    {
+        var platform = new NativeDiscoveryPlatform(DiscoveryOs.Linux, LinuxFamily.Unknown, "");
+        var provider = NativeDiscoveryProvider.Create(platform, p => p == "/usr/bin/fwupdmgr",
+            new FakeRunner(new(code, stdout, "Private firmware diagnostic: device-id")), true).Last();
+        var result = await provider.DiscoverAsync();
+        Assert.Equal(UpdateDiscoveryStatus.Partial, result.Status);
+        Assert.Empty(result.Output);
+        Assert.Contains("no update conclusion", result.Note);
+        Assert.DoesNotContain("device-id", result.Note);
+    }
+
+    [Fact] public async Task WhitespaceOnlyDiagnosticsDoNotInvalidateSuccessfulNativeQuery()
+    {
+        var platform = new NativeDiscoveryPlatform(DiscoveryOs.Linux, LinuxFamily.Fedora, "");
+        var provider = Assert.Single(NativeDiscoveryProvider.Create(platform,
+            p => p == "/usr/bin/dnf", new FakeRunner(new(100, "Synthetic update", " \r\n"))));
+        var result = await provider.DiscoverAsync();
+        Assert.Equal(UpdateDiscoveryStatus.Completed, result.Status);
+        Assert.Equal("Synthetic update", result.Output);
+    }
+
     [Fact] public async Task FailuresAndTruncationDoNotClaimCurrentSystem()
     {
         var platform=new NativeDiscoveryPlatform(DiscoveryOs.Linux,LinuxFamily.Fedora,"");

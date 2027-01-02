@@ -26,9 +26,9 @@ internal static class WindowsRegistrySoftwareInventory
             var name = Clean(entry.Name);
             var version = Clean(entry.Version);
             if (string.IsNullOrWhiteSpace(name)) continue;
-            // The same key can be shared between registry views; deduplicate only
-            // identical records in the same scope, not similar names or publishers.
-            var identity = string.Join('\0', entry.Scope, entry.Key, name, version ?? "");
+            // Identical display fields do not prove that two registry views
+            // describe the same registration. Preserve distinct locations.
+            var identity = string.Join('\0', entry.Scope, entry.View, entry.Key);
             if (!seen.Add(identity)) continue;
             var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
                 string.Join('\0', entry.Scope, entry.View, entry.Key))));

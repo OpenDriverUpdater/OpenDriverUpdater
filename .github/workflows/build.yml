@@ -217,8 +217,17 @@ jobs:
   # - Her release'e SHA256SUMS.txt eklenir. Şifreli arşiv kullanılmaz.
   create_release:
     name: Create GitHub Release
-    needs: [web_security, build_windows, build_linux]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [web_security, build_windows, build_linux, build_macos]
+    # Preserve the existing intentional private-repository macOS skip, but
+    # require success on public repos. Explicit results are necessary because
+    # the macOS skip would otherwise trigger GitHub Actions' implicit success().
+    if: >-
+      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
+          needs.web_security.result == 'success' &&
+          needs.build_windows.result == 'success' &&
+          needs.build_linux.result == 'success' &&
+          (needs.build_macos.result == 'success' ||
+           (github.event.repository.private == true && needs.build_macos.result == 'skipped')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

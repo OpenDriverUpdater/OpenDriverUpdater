@@ -74,6 +74,49 @@ public sealed class WindowsSoftwareFallbackTests
         Assert.Single(runner.Calls);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task MissingExecutableDuringRefreshFallsBackBeforeList(int code)
+    {
+        var runner = new FakeRunner((_, args) => args[0] == "source"
+            ? throw new Win32Exception(code)
+            : throw new InvalidOperationException("list must not run"));
+        var service = Create(runner, () => WingetPath, _ => Inventory());
+        Assert.True((await service.GetInventoryAsync(true)).IsInventoryOnly);
+        Assert.Equal("source", Assert.Single(runner.Calls).Args[0]);
+    }
+
+    [Fact]
+    public async Task MissingExecutableAtDelegatedResolutionFallsBackWithoutLaunch()
+    {
+        var runner = new FakeRunner((_, _) => throw new InvalidOperationException("must not launch"));
+        var resolutions = 0;
+        var service = Create(runner, () => ++resolutions == 1 ? WingetPath : null, _ => Inventory());
+        Assert.True((await service.GetInventoryAsync(true)).IsInventoryOnly);
+        Assert.Equal(2, resolutions);
+        Assert.Empty(runner.Calls);
+    }
+
+    [Fact]
+    public async Task RefreshAccessDeniedDoesNotSelectRegistry()
+    {
+        var runner = new FakeRunner((_, args) => args[0] == "source"
+            ? throw new Win32Exception(5) : new(0, ListOutput, ""));
+        var service = Create(runner, () => WingetPath, _ => throw new Exception("must not fallback"));
+        Assert.Equal(SoftwareInventoryBackend.Winget, (await service.GetInventoryAsync(true)).Backend);
+        Assert.Equal(new[] { "source", "list" }, runner.Calls.Select(c => c.Args[0]));
+    }
+
+    [Fact]
+    public async Task RefreshCancellationDoesNotSelectRegistry()
+    {
+        var runner = new FakeRunner((_, _) => throw new OperationCanceledException());
+        var service = Create(runner, () => WingetPath, _ => throw new Exception("must not fallback"));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetInventoryAsync(true));
+        Assert.Equal("source", Assert.Single(runner.Calls).Args[0]);
+    }
+
     [Fact]
     public async Task OrdinaryWingetFailureDoesNotSwitchProvider()
     {
@@ -148,11 +191,12 @@ public sealed class WindowsSoftwareFallbackTests
     }
 
     [Fact]
-    public void RegistryDeduplicatesOnlySameScopeAndKeyExactRecords()
+    public void RegistryPreservesDistinctViewsAndDeduplicatesSameRegistration()
     {
         var rows = new[] {
             new RegistryProgramEntry("Machine","64","fixture-key","App\u001b","2.0"),
             new RegistryProgramEntry("Machine","32","fixture-key","App","2.0"),
+            new RegistryProgramEntry("Machine","32","FIXTURE-KEY","App","2.0"),
             new RegistryProgramEntry("Machine","32","fixture-other-key","App","2.0"),
             new RegistryProgramEntry("CurrentUser","64","fixture-key","App","2.0"),
             new RegistryProgramEntry("Machine","32","fixture-version","Different",null),
@@ -160,10 +204,10 @@ public sealed class WindowsSoftwareFallbackTests
             new RegistryProgramEntry("Machine","64","fixture-blank","  ","1")
         };
         var result = WindowsRegistrySoftwareInventory.Build(rows);
-        Assert.Equal(4, result.Apps.Count);
-        Assert.Equal(3, result.Apps.Count(a => a.Name == "App"));
+        Assert.Equal(5, result.Apps.Count);
+        Assert.Equal(4, result.Apps.Count(a => a.Name == "App"));
         Assert.Null(result.Apps.Single(a => a.Name == "Different").InstalledVersion);
-        Assert.Equal(4, result.Apps.Select(a => a.Id).Distinct().Count());
+        Assert.Equal(5, result.Apps.Select(a => a.Id).Distinct().Count());
         Assert.All(result.Apps, app =>
         {
             Assert.StartsWith("arp:",app.Id);
@@ -174,6 +218,25 @@ public sealed class WindowsSoftwareFallbackTests
             Assert.False(app.IsTracked);
         });
         Assert.Equal(result.Apps.Select(a => a.Id), WindowsRegistrySoftwareInventory.Build(rows).Apps.Select(a => a.Id));
+    }
+
+    [Fact]
+    public void RegistrySnapshotRejectsOrdinaryWingetRows()
+    {
+        var update = new InstalledApp { Id = "Git.Git", Name = "Git", Source = "winget", AvailableVersion = "2.0" };
+        Assert.Throws<ArgumentException>(() =>
+            new SoftwareInventorySnapshot([update], SoftwareInventoryBackend.WindowsRegistry));
+        Assert.True(Assert.Single(new SoftwareInventorySnapshot([update], SoftwareInventoryBackend.Winget).Apps).HasUpdate);
+    }
+
+    [Fact]
+    public void RegistrySnapshotMembershipCannotBeChangedAfterValidation()
+    {
+        var rows = new List<InstalledApp> { new() { Id = "arp:fixture", InventoryOnly = true } };
+        var snapshot = new SoftwareInventorySnapshot(rows, SoftwareInventoryBackend.WindowsRegistry);
+        rows[0] = new() { Id = "Git.Git", Source = "winget", AvailableVersion = "2.0" };
+        Assert.True(Assert.Single(snapshot.Apps).InventoryOnly);
+        Assert.Throws<NotSupportedException>(() => ((IList<InstalledApp>)snapshot.Apps)[0] = rows[0]);
     }
 
     [Fact]

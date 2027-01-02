@@ -134,6 +134,11 @@ public static class NativeDiscoveryProvider
                     return new(name, kind, UpdateDiscoveryStatus.Failed, "", note + " Native query failed; no update conclusion.", result.ExitCode);
                 if (result.OutputTruncated)
                     return new(name, kind, UpdateDiscoveryStatus.Partial, "", note + " Native output exceeded the size limit; no update conclusion.", result.ExitCode);
+                // An accepted exit code is not sufficient when the tool reports
+                // diagnostics. Do not present partial data or raw diagnostic
+                // details (which may contain local identifiers) as update results.
+                if (!string.IsNullOrWhiteSpace(result.StdErr))
+                    return new(name, kind, UpdateDiscoveryStatus.Partial, "", note + " Native query emitted diagnostics; no update conclusion.", result.ExitCode);
                 string output;
                 if (firmwareJson)
                 {
@@ -144,11 +149,7 @@ public static class NativeDiscoveryProvider
                         return new(name, kind, UpdateDiscoveryStatus.Partial, "", note + " Firmware output was not recognized; no update conclusion.", result.ExitCode);
                 }
                 else
-                {
                     output = SafeText(result.StdOut);
-                    if (!string.IsNullOrWhiteSpace(result.StdErr))
-                        output += "\nNative diagnostics:\n" + SafeText(result.StdErr);
-                }
                 if (string.IsNullOrWhiteSpace(output)) output = "No native output; this is not proof the system is current.";
                 return new(name, kind, UpdateDiscoveryStatus.Completed, output.Trim(), note, result.ExitCode);
             }

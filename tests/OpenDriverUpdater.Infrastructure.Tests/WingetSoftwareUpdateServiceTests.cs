@@ -57,7 +57,7 @@ public class WingetSoftwareUpdateServiceTests
     public async Task GetInstalledApps_NoWinget_Throws()
     {
         var runner = new FakeProcessRunner((_, _, _, _) => throw new InvalidOperationException("should not run"));
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+        var ex = await Assert.ThrowsAsync<WingetExecutableUnavailableException>(
             () => Create(runner, wingetPath: null).GetInstalledAppsAsync(false));
         Assert.Contains("App Installer", ex.Message);
         Assert.Empty(runner.Calls);

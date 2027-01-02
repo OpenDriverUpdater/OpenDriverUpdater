@@ -18,7 +18,12 @@ def measure(command, env):
     # resource.getrusage(RUSAGE_CHILDREN)'s cumulative maximum.
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as error:
         start = time.perf_counter_ns()
-        process = subprocess.Popen(command, stdin=subprocess.DEVNULL,
+        # Trust boundary: the local caller chooses a trusted built CLI and
+        # optionally a trusted .NET host; no remote metadata or shell command
+        # string is used here. All paths are resolved and validated in main(),
+        # and the only command arguments are the fixed capability query.
+        # Shell escaping would corrupt legitimate paths in this argv call.
+        process = subprocess.Popen(command, shell=False, stdin=subprocess.DEVNULL,
                                    stdout=output, stderr=error, env=env)
         # Blocking wait4 is normally immediate (capability only); bound an
         # unexpected hang without a shell or native update command.
@@ -47,18 +52,33 @@ def measure(command, env):
         return {"wall_ms": round(elapsed_ms, 2), "max_rss_kib": round(rss_kib)}
 
 
+def trusted_local_file(parser, path, label, executable=False):
+    # This only validates file shape/permissions, not provenance. The caller
+    # is responsible for trusting the locally selected binary or assembly.
+    try:
+        resolved = path.resolve(strict=True)
+        if not resolved.is_file():
+            parser.error(f"{label} must be a regular file")
+        if executable and not os.access(resolved, os.X_OK):
+            parser.error(f"{label} must be executable")
+    except (OSError, RuntimeError) as error:
+        parser.error(f"{label} could not be resolved: {error}")
+    return resolved
+
+
 def main():
     if sys.platform not in ("linux", "darwin"):
         raise SystemExit("This measurement script supports Linux and macOS only")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("odu", type=Path, help="Path to a trusted, locally built standalone odu")
+    parser.add_argument("odu", type=Path, help="Path to a trusted, locally built odu executable or DLL")
     parser.add_argument("--runs", type=int, default=10, choices=range(3, 31), metavar="3-30")
-    parser.add_argument("--dotnet", type=Path, help="Optional dotnet executable if odu is a framework-dependent DLL")
+    parser.add_argument("--dotnet", type=Path, help="Trusted local dotnet executable if odu is a framework-dependent DLL")
     args = parser.parse_args()
-    executable = args.odu.resolve(strict=True)
-    command = [str(executable)]
+    odu = trusted_local_file(parser, args.odu, "odu", executable=args.dotnet is None)
+    command = [str(odu)]
     if args.dotnet:
-        command.insert(0, str(args.dotnet.resolve(strict=True)))
+        dotnet = trusted_local_file(parser, args.dotnet, "dotnet", executable=True)
+        command.insert(0, str(dotnet))
     command += ["discover-updates", "--providers"]
     # A fresh private bundle extraction directory makes the first sample
     # cold with respect to extraction; subsequent samples reuse it. No
