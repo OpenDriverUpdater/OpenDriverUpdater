@@ -56,16 +56,19 @@ public partial class SoftwareItemViewModel : ObservableObject
 
     public bool CanUpdate => NeedsUpdate && App?.IsTracked == true && !IsBusy && !IsLocked;
 
-    public string SourceText => App?.IsTracked == true ? App.Source! : "—";
+    public string SourceText => App?.InventoryOnly == true ? "Registry" : App?.IsTracked == true ? App.Source! : "—";
+
+    public string DisplayId => App.InventoryOnly ? "Registry entry" : App.Id;
 
     public string UpdateStatusText
     {
         get
         {
             if (!IsChecked) return string.Empty;
-            if (IsCompleted) return "Up to date";
             // App might be null during initialization or disposal
             if (App is null) return "Not tracked";
+            if (App.InventoryOnly) return "Update unknown";
+            if (IsCompleted) return "Up to date";
             if (App.HasUpdate) return "Needs updating";
             if (App.IsTracked) return "Up to date";
             if (WingetTextUtil.IsMicrosoftMsix(App.Id)) return "Windows / Store";
@@ -86,6 +89,7 @@ public partial class SoftwareItemViewModel : ObservableObject
         "Windows / Store" => "Windows or Microsoft Store package — updated through Microsoft Store or Windows Update.",
         "MSIX" => "Third-party MSIX package not matched to a winget source.",
         "Not tracked" => "winget can't match this app to a package source, so it can't tell whether a newer version exists.",
+        "Update unknown" => "Registry inventory only. No verified update source or installation operation is available.",
         _ => UpdateStatusText,
     };
 

@@ -4,7 +4,10 @@ namespace OpenDriverUpdater.Infrastructure.Install;
 /// Bir alt sürecin sonucu. Standart çıktı ve hata, çağıranın karar vermesi için
 /// ayrı tutulur.
 /// </summary>
-public sealed record ProcessRunResult(int ExitCode, string StdOut, string StdErr);
+public sealed record ProcessRunResult(int ExitCode, string StdOut, string StdErr)
+{
+    public bool OutputTruncated { get; init; }
+}
 
 /// <summary>
 /// Süreç başlatmayı test edilebilir hale getiren soyutlama. Üretimde

@@ -151,9 +151,9 @@ public partial class SoftwareViewModel : ObservableObject
         {
             IsLoading = true;
             StatusMessage = "Finding installed apps...";
-            var apps = await App.SoftwareUpdates.GetInstalledAppsAsync(refreshSources: false);
-            Fill(apps, isChecked: false);
-            StatusMessage = $"{Apps.Count} installed apps found. Click \"Check for Updates\" to see which need updating.";
+            var snapshot = await App.SoftwareUpdates.GetInventoryAsync(refreshSources: false);
+            Fill(snapshot.Apps, isChecked: snapshot.IsInventoryOnly);
+            StatusMessage = snapshot.IsInventoryOnly ? snapshot.InventoryOnlyMessage : $"{Apps.Count} installed apps found. Click \"Check for Updates\" to see which need updating.";
         }
         catch (Exception ex)
         {
@@ -175,10 +175,16 @@ public partial class SoftwareViewModel : ObservableObject
         {
             IsLoading = true;
             StatusMessage = "Checking for updates... this can take a minute.";
-            App.DiscordPresence.SetPresence("Checking for app updates...", "winget");
+            App.DiscordPresence.SetPresence("Checking for app updates...", "Software");
 
-            var apps = await App.SoftwareUpdates.GetInstalledAppsAsync(refreshSources: true);
-            Fill(apps, isChecked: true);
+            var snapshot = await App.SoftwareUpdates.GetInventoryAsync(refreshSources: true);
+            Fill(snapshot.Apps, isChecked: true);
+            if (snapshot.IsInventoryOnly)
+            {
+                StatusMessage = snapshot.InventoryOnlyMessage;
+                App.DiscordPresence.SetPresence("Software inventory only", "Ready");
+                return;
+            }
 
             var updates = Apps.Count(a => a.NeedsUpdate);
             var storeOrMsix = Apps.Count(a => a.UpdateStatusText is "Windows / Store" or "MSIX");

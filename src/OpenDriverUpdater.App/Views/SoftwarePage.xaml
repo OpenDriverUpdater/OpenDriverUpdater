@@ -86,7 +86,7 @@
                                             FontWeight="Bold"
                                             FontSize="14"
                                             TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding App.Id}"
+                                    <TextBlock Text="{Binding DisplayId}"
                                             Opacity="0.5"
                                             FontSize="11"
                                             TextTrimming="CharacterEllipsis"/>
